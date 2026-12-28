@@ -47,16 +47,8 @@ fi
 
 agent_dir="$workspace_root/agents/$name"
 if [ -e "$agent_dir" ] || [ -L "$agent_dir" ]; then
-  # 没有 agent.md 的目录不是 Agent（如辅助目录）：空目录可忽略后复用，
-  # 其余已存在的目标一律报错，避免覆盖已有内容。
-  if [ -d "$agent_dir" ] && [ ! -L "$agent_dir" ] \
-    && [ ! -e "$agent_dir/agent.md" ] \
-    && [ -z "$(ls -A "$agent_dir" 2>/dev/null || true)" ]; then
-    :
-  else
-    echo "错误: 工作区中已存在目标 $agent_dir" >&2
-    exit 1
-  fi
+  echo "错误: 工作区中已存在目标 $agent_dir" >&2
+  exit 1
 fi
 
 tpl_dir="$templates_dir/agent"

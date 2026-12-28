@@ -105,11 +105,16 @@ def test_new_allows_same_name_as_plugin(ws: Path) -> None:
     assert (ws / "agents" / "demo-agent" / "agent.md").is_file()
 
 
-def test_new_ignores_non_agent_dirs_in_agents(ws: Path) -> None:
+def test_new_rejects_existing_non_agent_dir_and_ignores_it_for_others(ws: Path) -> None:
     _setup_ws(ws)
     notes = ws / "agents" / "notes"
     notes.mkdir(parents=True)
     assert not (notes / "agent.md").exists()
     result = _new(ws, "notes")
-    assert result.returncode == 0, result.stderr
-    assert (notes / "agent.md").is_file()
+    assert result.returncode != 0
+    assert "已存在" in result.stderr
+    assert not (notes / "agent.md").exists()
+    other = _new(ws, "demo-agent")
+    assert other.returncode == 0, other.stderr
+    assert (ws / "agents" / "demo-agent" / "agent.md").is_file()
+    assert list(notes.iterdir()) == []
