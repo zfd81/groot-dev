@@ -1,0 +1,21 @@
+# Groot 开发工作区配置示例（参考模板，不生成到工作区）。
+# 实际配置写在工作区根的 .groot-dev.yaml（已被 git 忽略，只填本机）；
+# 扁平 YAML：只支持顶层 KEY: VALUE，值里不要出现 #（会被当作行内注释截断）。
+# 值中的 ~、$HOME、${HOME} 会展开；相对路径按工作区根目录解析。
+
+# 本机 Groot 工作目录（插件根 $GROOT_HOME/plugins，Agent 部署目标 $GROOT_HOME/agents/<agent>）
+GROOT_HOME: ~/.groot
+
+# 本机 Groot 服务地址（不带结尾斜杠）
+GROOT_URL: http://localhost:8080
+
+# Groot API Key（Web 界面「设置 → API Keys」创建）；只填本机 .groot-dev.yaml，不要提交
+GROOT_API_KEY: ""
+
+# 资产变量（通用规则，没有固定清单）：
+# 资产（mcp/*.json、agent.md、skills/*/SKILL.md）里每出现一个 __VAR__ 占位符，
+# 就按占位符名字在这里追加一行同名 KEY: VALUE，部署预检通过后由 ./gd agent deploy 渲染。
+# 例如某 MCP 配置写了 "command": "__MY_MCP_BIN__"，就追加：
+# MY_MCP_BIN: "/absolute/path/to/your-mcp"
+#
+# ${ENV} 由 Groot 运行期展开（只用于 MCP 配置的 args/env/headers 值），不写进本文件。

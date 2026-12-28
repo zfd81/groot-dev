@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Groot 开发工作区入口命令：只做参数分发，实现全部在技能目录的 scripts/。
+set -euo pipefail
+
+SKILL_DIR_DEFAULT="@SKILL_DIR@"
+
+_resolve_skill_dir() {
+  local base candidate found
+  if [ -n "${GROOT_DEV_SKILL:-}" ] && [ -f "$GROOT_DEV_SKILL/scripts/_common.sh" ]; then
+    printf '%s\n' "$GROOT_DEV_SKILL"
+    return 0
+  fi
+  if [ -n "${HOME:-}" ]; then
+    for candidate in \
+      "$HOME/.agents/skills/groot-dev" \
+      "$HOME/.claude/skills/groot-dev" \
+      "$HOME/.codex/skills/groot-dev" \
+      "$HOME/.cursor/skills/groot-dev" \
+      "$HOME/.gemini/skills/groot-dev"; do
+      if [ -f "$candidate/scripts/_common.sh" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    done
+  fi
+  base=""
+  if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+    base="$CLAUDE_CONFIG_DIR"
+  elif [ -n "${HOME:-}" ]; then
+    base="$HOME/.claude"
+  fi
+  found=""
+  if [ -n "$base" ]; then
+    found="$(ls -d "$base"/plugins/cache/*/groot-dev/*/skills/groot-dev 2>/dev/null | sort -V | tail -n 1 || true)"
+  fi
+  if [ -n "$found" ] && [ -f "$found/scripts/_common.sh" ]; then
+    printf '%s\n' "$found"
+    return 0
+  fi
+  if [ -n "$SKILL_DIR_DEFAULT" ] && [ -f "$SKILL_DIR_DEFAULT/scripts/_common.sh" ]; then
+    printf '%s\n' "$SKILL_DIR_DEFAULT"
+    return 0
+  fi
+  echo "错误: 找不到 groot-dev 技能目录；请安装技能（npx skills add zfd81/groot-dev）或设置 GROOT_DEV_SKILL" >&2
+  return 1
+}
+
+plugin_usage() {
+  cat <<'USAGE'
+用法: ./gd plugin <子命令> [参数]
+
+子命令:
+  new <插件名>                      创建插件骨架（含 _tests/<插件名>/ 与 README 骨架）
+  dev <插件名> [选项]               SDK dev 模式启动单个插件
+                                    （--log-level / --log-levels JSON / --log-format）
+  test [pytest 参数...]             运行 _tests 下的插件测试
+  publish <插件名> | --all          把插件目录真实复制到 $GROOT_HOME/plugins
+  remove <插件名> [--yes]           删除插件（默认只打印将删除的路径）
+  spull                             同步 Groot 官方源码到用户缓存（master，覆盖本地）
+  sync-venv                         重新复制共享 .venv 到 _tests/.venv
+  help                              显示本帮助
+USAGE
+}
+
+agent_usage() {
+  cat <<'USAGE'
+用法: ./gd agent <子命令> [参数]
+
+子命令:
+  new <agent>                       创建 Agent 骨架（agent.md / README.md / mcp / skills）
+  check [agent...]                  静态校验 Agent 资产与使用手册（无凭证可跑）
+  deploy [--dry-run] [agent...]     部署 Agent 到本地 Groot（省略 agent = 部署全部）
+  smoke [agent]                     冒烟验证 Agent（默认 groot）
+  remove <agent> [--yes]            删除 Agent（默认只打印将删除的路径）
+  help                              显示本帮助
+USAGE
+}
+
+usage() {
+  cat <<'USAGE'
+用法: ./gd <命令> [参数]
+
+命令:
+  plugin <子命令> ...   插件：new / dev / test / publish / remove / spull / sync-venv
+  agent <子命令> ...    Agent：new / check / deploy / smoke / remove
+  env                   输出配置的 export 语句，用 eval "$(./gd env)" 载入
+  help                  显示本帮助（./gd plugin help、./gd agent help 查看各组用法）
+USAGE
+}
+
+if [ $# -eq 0 ]; then
+  usage
+  exit 0
+fi
+
+cmd="$1"
+shift
+case "$cmd" in
+  help|-h|--help) usage; exit 0 ;;
+  plugin|agent|env) ;;
+  *) echo "错误: 未知命令: $cmd" >&2; usage >&2; exit 1 ;;
+esac
+
+skill_dir="$(_resolve_skill_dir)" || exit 1
+scripts_dir="$skill_dir/scripts"
+
+case "$cmd" in
+  plugin)
+    if [ $# -eq 0 ]; then plugin_usage; exit 0; fi
+    sub="$1"
+    shift
+    case "$sub" in
+      new|create) exec "$scripts_dir/plugin/new-plugin.sh" "$@" ;;
+      dev)        exec "$scripts_dir/plugin/dev.sh" "$@" ;;
+      test)       exec "$scripts_dir/plugin/test.sh" "$@" ;;
+      publish)    exec "$scripts_dir/plugin/publish-plugin.sh" "$@" ;;
+      remove)     exec "$scripts_dir/plugin/remove-plugin.sh" "$@" ;;
+      spull)      exec "$scripts_dir/plugin/sync-groot-source.sh" "$@" ;;
+      sync-venv)  exec "$scripts_dir/plugin/sync-venv.sh" "$@" ;;
+      help|-h|--help) plugin_usage; exit 0 ;;
+      *) echo "错误: 未知子命令: plugin $sub" >&2; plugin_usage >&2; exit 1 ;;
+    esac
+    ;;
+  agent)
+    if [ $# -eq 0 ]; then agent_usage; exit 0; fi
+    sub="$1"
+    shift
+    case "$sub" in
+      new)        exec "$scripts_dir/agent/new-agent.sh" "$@" ;;
+      check)      exec "$scripts_dir/agent/check.sh" "$@" ;;
+      deploy)     exec "$scripts_dir/agent/deploy.sh" "$@" ;;
+      smoke)      exec "$scripts_dir/agent/smoke.sh" "$@" ;;
+      remove)     exec "$scripts_dir/agent/remove-agent.sh" "$@" ;;
+      help|-h|--help) agent_usage; exit 0 ;;
+      *) echo "错误: 未知子命令: agent $sub" >&2; agent_usage >&2; exit 1 ;;
+    esac
+    ;;
+  env)
+    exec "$scripts_dir/env.sh" "$@" ;;
+esac
