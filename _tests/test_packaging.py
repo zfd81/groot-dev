@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -179,3 +180,161 @@ def test_skill_files_free_of_forbidden_tokens_and_machine_paths():
             if prefix in text:
                 problems.append(f"{rel}: 含机器路径前缀 {prefix!r}")
     assert problems == [], "\n".join(problems)
+
+
+SCRIPT_FILES = [
+    "_common.sh",
+    "init.sh",
+    "env.sh",
+    "plugin/_env.sh",
+    "plugin/new-plugin.sh",
+    "plugin/dev.sh",
+    "plugin/test.sh",
+    "plugin/publish-plugin.sh",
+    "plugin/remove-plugin.sh",
+    "plugin/sync-groot-source.sh",
+    "plugin/sync-venv.sh",
+    "agent/new-agent.sh",
+    "agent/check.sh",
+    "agent/deploy.sh",
+    "agent/smoke.sh",
+    "agent/remove-agent.sh",
+]
+
+NON_EXECUTABLE_SCRIPTS = {"_common.sh", "plugin/_env.sh"}
+
+TEMPLATE_FILES = [
+    "gd",
+    "workspace-rules.md",
+    "config.example.yaml",
+    "plugin/conftest.py",
+    "plugin/pytest.ini",
+    "plugin/test_plugin_logging.py",
+    "plugin/plugin-readme.md",
+    "agent/agent.md",
+    "agent/agent-readme.md",
+    "agent/skill.md",
+    "agent/mcp-generic.json",
+    "agent/mcp-remote.json",
+]
+
+SKILL_MD_ROUTING_KEYWORDS = [
+    ".groot-dev.yaml",
+    "GROOT_DEV_WORKSPACE",
+    "init.sh",
+    "brainstorming",
+    "writing-plans",
+    "executing-plans",
+    "subagent-driven-development",
+    "test-driven-development",
+    "systematic-debugging",
+    "dispatching-parallel-agents",
+    "requesting-code-review",
+    "receiving-code-review",
+    "verification-before-completion",
+    "不得随意添加或修改",
+    "不得绕过",
+    "插件硬约束",
+    "Agent 硬约束",
+    "gd plugin",
+    "gd agent",
+    "spull",
+    "sync-venv",
+]
+
+SKILL_MD_DESCRIPTION_KEYWORDS = [
+    "创建",
+    "插件",
+    "智能体",
+    "Agent",
+    "Superpowers",
+    "MCP",
+    "同步",
+]
+
+
+def _split_frontmatter(text: str) -> tuple[str, str]:
+    assert text.startswith("---\n"), "SKILL.md 必须以 --- 开头"
+    end = text.find("\n---\n", 4)
+    assert end != -1, "SKILL.md frontmatter 缺少结束标记 ---"
+    return text[4:end], text[end + len("\n---\n"):]
+
+
+def test_skill_md_frontmatter_and_routing():
+    skill_md = SKILL_DIR / "SKILL.md"
+    assert skill_md.is_file(), "缺少 skills/groot-dev/SKILL.md"
+    text = skill_md.read_text(encoding="utf-8")
+    frontmatter, body = _split_frontmatter(text)
+
+    assert "name: groot-dev" in frontmatter
+    assert "description:" in frontmatter
+    missing_desc = [word for word in SKILL_MD_DESCRIPTION_KEYWORDS if word not in frontmatter]
+    assert missing_desc == [], f"SKILL.md description 缺少触发词: {missing_desc}"
+
+    missing_body = [word for word in SKILL_MD_ROUTING_KEYWORDS if word not in body]
+    assert missing_body == [], f"SKILL.md 正文缺少路由关键词: {missing_body}"
+
+
+def test_scripts_present_and_executable():
+    missing = [name for name in SCRIPT_FILES if not (SKILL_DIR / "scripts" / name).is_file()]
+    assert missing == [], f"缺少脚本: {missing}"
+
+    not_executable = []
+    for name in SCRIPT_FILES:
+        if name in NON_EXECUTABLE_SCRIPTS:
+            continue
+        path = SKILL_DIR / "scripts" / name
+        if not os.access(path, os.X_OK):
+            not_executable.append(name)
+    assert not_executable == [], f"脚本缺少可执行位: {not_executable}"
+
+
+def test_templates_present():
+    templates = SKILL_DIR / "templates"
+    missing = [name for name in TEMPLATE_FILES if not (templates / name).is_file()]
+    assert missing == [], f"缺少模板: {missing}"
+
+    rules = (templates / "workspace-rules.md").read_text(encoding="utf-8")
+    assert "<!-- groot-dev:start -->" in rules
+    assert "<!-- groot-dev:end -->" in rules
+    for keyword in ("plugins/", "agents/", "Superpowers"):
+        assert keyword in rules, f"workspace-rules.md 缺少 {keyword!r}"
+
+
+def test_readme_install_and_layout():
+    readme = REPO_ROOT / "README.md"
+    assert readme.is_file(), "缺少仓库根 README.md"
+    text = readme.read_text(encoding="utf-8")
+    required = [
+        "npx skills add zfd81/groot-dev",
+        "npx skills update groot-dev",
+        "npx skills remove groot-dev",
+        "plugins/",
+        "agents/",
+        ".groot-dev.yaml",
+        "./gd",
+        "python3 -m pytest _tests",
+        "Superpowers",
+    ]
+    missing = [keyword for keyword in required if keyword not in text]
+    assert missing == [], f"README.md 缺少: {missing}"
+
+    problems = []
+    for token in FORBIDDEN:
+        if token in text:
+            problems.append(f"README.md: 含禁用词 {token!r}")
+    for prefix in MACHINE_PATH_PREFIXES:
+        if prefix in text:
+            problems.append(f"README.md: 含机器路径前缀 {prefix!r}")
+    assert problems == [], "\n".join(problems)
+
+
+def test_skill_no_agent_delegation_mechanics_in_agent_template():
+    agent_md = SKILL_DIR / "templates" / "agent" / "agent.md"
+    assert agent_md.is_file(), "缺少 templates/agent/agent.md"
+    text = agent_md.read_text(encoding="utf-8")
+    for banned in ("call_agent", "agent_name"):
+        assert banned not in text, f"agent.md 模板不应包含委派机制说明: {banned!r}"
+
+    frontmatter, _body = _split_frontmatter(text)
+    assert "agents:" in frontmatter, "agent.md 模板 frontmatter 应包含 agents"
