@@ -106,7 +106,7 @@ if ! preflight_files "${preflight_srcs[@]}"; then
   exit 1
 fi
 
-RSYNC=(rsync -a --exclude '/README.md')
+RSYNC=(rsync -a --exclude '.DS_Store' --exclude '.gitkeep' --exclude '/README.md')
 if [ "$DRY_RUN" -eq 1 ]; then
   RSYNC+=(--dry-run --itemize-changes)
 fi

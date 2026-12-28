@@ -76,11 +76,21 @@ def test_deploy_renders_mcp_agent_and_skills(ws, fake_groot):
 
 def test_deploy_excludes_root_readme_but_keeps_skill_readme(ws, fake_groot):
     _setup_ws(ws, fake_groot)
-    _make_agent(ws)
+    agent = _make_agent(ws)
+    (agent / ".DS_Store").write_text("junk\n", encoding="utf-8")
+    (agent / ".gitkeep").write_text("", encoding="utf-8")
+    (agent / "mcp" / ".DS_Store").write_text("junk\n", encoding="utf-8")
+    (agent / "skills" / "demo-skill" / ".DS_Store").write_text("junk\n", encoding="utf-8")
+    (agent / "skills" / "demo-skill" / ".gitkeep").write_text("", encoding="utf-8")
     assert _deploy(ws, "demo-agent").returncode == 0
     target = fake_groot["agents"] / "demo-agent"
     assert not (target / "README.md").exists()
     assert (target / "skills" / "demo-skill" / "README.md").is_file()
+    assert not (target / ".DS_Store").exists()
+    assert not (target / ".gitkeep").exists()
+    assert not (target / "mcp" / ".DS_Store").exists()
+    assert not (target / "skills" / "demo-skill" / ".DS_Store").exists()
+    assert not (target / "skills" / "demo-skill" / ".gitkeep").exists()
 
 
 def test_deploy_only_selected_agent(ws, fake_groot):
