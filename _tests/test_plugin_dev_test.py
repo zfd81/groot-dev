@@ -209,6 +209,19 @@ def test_sync_venv_missing_venv_python_fails_cleanly(ws, fake_groot, fake_skill_
     assert not (ws / "_tests" / ".venv").exists()
 
 
+def test_plugin_readme_template_uses_merged_layout_paths():
+    text = (
+        SKILL_DIR / "templates" / "plugin" / "plugin-readme.md"
+    ).read_text(encoding="utf-8")
+    assert "-r plugins/<插件名>/requirements.txt" in text
+    assert "$GROOT_URL/plugins/<插件名>" in text
+    assert "./gd plugin publish <插件名>" in text
+    assert "./gd plugin dev <插件名>" in text
+    for old in ("gplugins.yaml", "GROOT_BASE_URL", "./gp "):
+        assert old not in text, old
+    assert "-r <插件名>/requirements.txt" not in text
+
+
 def _run_logging_template(tmp_path: Path, plugin_source: str) -> int:
     base = tmp_path / "logcheck"
     shutil.rmtree(base, ignore_errors=True)

@@ -70,7 +70,7 @@ permission:
 ### 安装业务依赖
 
 ```bash
-"$GROOT_HOME/plugins/.venv/bin/python" -m pip install -r <插件名>/requirements.txt
+"$GROOT_HOME/plugins/.venv/bin/python" -m pip install -r plugins/<插件名>/requirements.txt
 ```
 
 ### 配置
