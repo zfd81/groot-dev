@@ -191,6 +191,16 @@ def test_init_preserves_gitignore_without_trailing_newline(
         assert entry in lines, entry
 
 
+def test_init_rejects_nonexistent_skill_dir(ws: Path, tmp_path: Path) -> None:
+    missing = tmp_path / "no-such-skill"
+    result = run_script("init.sh", "--skill-dir", str(missing), cwd=ws)
+    assert result.returncode == 1
+    assert "技能目录不存在" in result.stderr
+    assert str(missing) in result.stderr
+    assert not (ws / ".groot-dev.yaml").exists()
+    assert not (ws / "gd").exists()
+
+
 def test_init_rejects_unknown_option(ws: Path) -> None:
     result = run_script("init.sh", "--no-such-option", cwd=ws)
     assert result.returncode == 2

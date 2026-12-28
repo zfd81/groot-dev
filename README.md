@@ -40,7 +40,7 @@ Agent Skills（`SKILL.md` + `scripts/` + `references/` + `templates/` 目录约�
 
 ```bash
 npx skills add zfd81/groot-dev -g          # 全局安装，按提示选择要安装到的 agent
-npx skills add zfd81/groot-dev -p          # 只安装在当前工程（项目级）
+npx skills add zfd81/groot-dev             # 不加 -g 时按 CLI 提示选择安装范围（如项目级）与 agent
 npx skills list                            # 确认已安装
 ```
 
@@ -81,7 +81,8 @@ npx skills update                          # 或更新全部已安装技能
 - 新的骨架/模板只对之后新建的插件/Agent 生效；已有资产建议升级后跑一次 `./gd agent check` 与
   `./gd plugin test`，按需修改后再 `./gd plugin publish` / `./gd agent deploy`。
 - 如果技能目录位置变了（或用了非常规安装目录），重新运行一次 `init.sh`（会保留已有
-  `.groot-dev.yaml`，只重写 `./gd` 与规则片段）或设置 `GROOT_DEV_SKILL`。
+  `.groot-dev.yaml`，重写 `./gd`、补齐缺失的规则块并幂等追加 `.gitignore` 条目；已有
+  `<!-- groot-dev:start -->` 规则块不会覆盖）或设置 `GROOT_DEV_SKILL`。
 - 已有工作区 `AGENTS.md`/`CLAUDE.md` 里的 `<!-- groot-dev:start -->` 到 `<!-- groot-dev:end -->`
   规则块不会随升级自动刷新（`init.sh` 只补新块，不覆盖已有标记块）；需要同步时删除旧块内容后
   重跑 `init.sh` 或按技能目录 `templates/workspace-rules.md` 手工更新（保留块外原文）。
@@ -242,8 +243,8 @@ GROOT_API_KEY: ""
 ```
 
 `GROOT_HOME`、`GROOT_URL` 缺失时脚本报错退出；`GROOT_API_KEY` 可空；`GROOT_SESSION`（Web 登录
-Cookie，供冒烟 Web 层用）优先用环境变量，也可写在本机配置（`init.sh` 不生成）。`.groot-dev.yaml`
-已被 `.gitignore` 忽略，只填本机，不要提交（含本机路径与 API Key）。
+Cookie，供冒烟 Web 层用）环境变量优先，也可写在本机配置（`init.sh` 不生成），不要写进仓库文件或
+Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不要提交（含本机路径与 API Key）。
 
 **两种占位符（不要混淆）**
 
@@ -386,7 +387,7 @@ Cookie，供冒烟 Web 层用）优先用环境变量，也可写在本机配置
 | `./gd` 找不到技能目录 | 设置 `GROOT_DEV_SKILL=<技能目录>`；或重新运行 `init.sh` 重写 `./gd`（不覆盖已有配置） |
 | 发布/部署后不生效 | 插件不热加载：发布后需重启 Groot；Agent 的 `agent.md`、`mcp/` 需重启 Groot，`skills/` 下一次请求即生效；确认是否重新 publish/deploy，以及工作区是否唯一源码（宿主改动会被覆盖） |
 | `/chat/completions` 或 `/models` 返回 401 | 检查 `GROOT_API_KEY` 是否有效、是否放进环境变量或本机 `.groot-dev.yaml`；请求路径不要加 `/v1` |
-| `/web/tools`、`/web/skills` 返回 401 | 这两个接口需要 Web 登录 Cookie（`GROOT_SESSION`），API Key 不能替代；从浏览器 `/ui/` 登录复制，只放环境变量不写文件 |
+| `/web/tools`、`/web/skills` 返回 401 | 这两个接口需要 Web 登录 Cookie（`GROOT_SESSION`），API Key 不能替代；从浏览器 `/ui/` 登录复制，环境变量优先，也可写在本机 `.groot-dev.yaml`，不要写进仓库文件或 Agent 资产 |
 | 部署报 `未定义的配置变量` / `配置变量为空` | 在 `.groot-dev.yaml` 补齐资产实际用到的 `__VAR__` 同名变量且非空；先跑 `./gd agent check` 可提前发现；不要把密钥写入仓库 |
 | 占位符未定义或渲染不对 | 确认写的是 `__UPPER_SNAKE__`（对应 `.groot-dev.yaml` 同名 `KEY: VALUE`），`${ENV}` 只用于 MCP 的 `args`/`env`/`headers` 并由 Groot 进程环境提供；配置值里不要有 `#` |
 | 冒烟显示 `部分通过（跳过 N 层）` | 对应层缺凭证：设置 `GROOT_API_KEY` 或 `GROOT_SESSION`；跳过不等于通过 |

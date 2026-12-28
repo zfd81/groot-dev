@@ -85,6 +85,29 @@ def test_publish_all_preflight_detects_normalized_collision(ws, fake_groot, fake
     assert not (fake_groot["plugins"] / "aa_bb").exists()
 
 
+def test_publish_single_rejects_normalized_collision(ws, fake_groot, fake_skill_dir):
+    _setup_ws(ws, fake_groot)
+    _make_plugin(ws, "foo-bar")
+    _make_plugin(ws, "foo_bar")
+    for name in ("foo-bar", "foo_bar"):
+        result = _publish(ws, fake_skill_dir, name)
+        assert result.returncode != 0, name
+        assert "归一" in result.stderr, name
+        assert not (fake_groot["plugins"] / "foo-bar").exists()
+        assert not (fake_groot["plugins"] / "foo_bar").exists()
+
+
+def test_publish_single_ignores_normalized_same_name_agent(ws, fake_groot, fake_skill_dir):
+    _setup_ws(ws, fake_groot)
+    _make_plugin(ws, "foo-bar")
+    agent_dir = ws / "agents" / "foo_bar"
+    agent_dir.mkdir(parents=True)
+    (agent_dir / "agent.md").write_text("---\ndescription: x\n---\n", encoding="utf-8")
+    result = _publish(ws, fake_skill_dir, "foo-bar")
+    assert result.returncode == 0, result.stderr
+    assert (fake_groot["plugins"] / "foo-bar" / "app" / "main.py").is_file()
+
+
 def test_publish_all_skips_underscore_and_dot_dirs(ws, fake_groot, fake_skill_dir):
     _setup_ws(ws, fake_groot)
     _make_plugin(ws, "good-one")

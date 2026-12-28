@@ -78,10 +78,12 @@ if [ "$RESP_CODE" != "200" ]; then
   if [ -n "$RESP_BODY" ]; then
     echo "$RESP_BODY" >&2
   fi
+  echo "结果: 失败"
   exit 1
 fi
 if ! printf '%s\n' "$RESP_BODY" | jq empty >/dev/null 2>&1; then
   echo "失败: /web/health 返回的不是合法 JSON" >&2
+  echo "结果: 失败"
   exit 1
 fi
 echo "服务状态: $(printf '%s\n' "$RESP_BODY" | jq -r '.status' 2>/dev/null || true)"

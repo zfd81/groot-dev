@@ -50,6 +50,10 @@ if [ -e "$agent_dir" ] || [ -L "$agent_dir" ]; then
   echo "错误: 工作区中已存在目标 $agent_dir" >&2
   exit 1
 fi
+if [ -e "$agents_dir/$name" ] || [ -L "$agents_dir/$name" ]; then
+  echo "错误: 宿主 Agent 目录已存在 $agents_dir/${name}，请先确认并清理" >&2
+  exit 1
+fi
 
 tpl_dir="$templates_dir/agent"
 for tpl in agent.md agent-readme.md; do

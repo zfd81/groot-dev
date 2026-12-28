@@ -168,5 +168,6 @@
 - 运行期接口（验证用）：`/web/health` 免认证；`/web/agents`、`/web/tools`、`/web/skills` 需 Web
   登录 Cookie（后两者带 `X-Agent-Name:<agent>`）；`POST /chat/completions` 路径不带 `/v1`，需
   `Authorization: Bearer <API Key>`，请求体 `user`/`messages`/`agent_name`/`session_id`。Web 登录
-  Cookie 从浏览器 `/ui/` 登录复制，只放环境变量不写文件。
+  Cookie 从浏览器 `/ui/` 登录复制；环境变量优先，也可写在本机 `.groot-dev.yaml`，不要写进仓库
+  文件或 Agent 资产（`agent.md`、`skills/*/SKILL.md`、`mcp/*.json`）。
 <!-- groot-dev:end -->

@@ -26,8 +26,8 @@ MY_MCP_BIN: "/absolute/path/to/your-mcp"
   结尾斜杠。
 - `GROOT_API_KEY`：调 `/chat/completions`、`/models` 时需要；只写在本机 `.groot-dev.yaml`，
   不提交。
-- `GROOT_SESSION`：Web 登录 Cookie，供 `./gd agent smoke` 的 Web 层使用；优先用环境变量提供，
-  也可写在 `.groot-dev.yaml`，`init.sh` 不生成该字段。
+- `GROOT_SESSION`：Web 登录 Cookie，供 `./gd agent smoke` 的 Web 层使用；环境变量优先，也可写在
+  本机 `.groot-dev.yaml`，`init.sh` 不生成该字段；不要写进仓库文件或 Agent 资产。
 - 字段示例见技能目录 `templates/config.example.yaml`（仅参考模板，不会自动生成到工作区）。
 - `.groot-dev.yaml` 是**唯一**配置文件：需要参考写法时看本文件或 `templates/config.example.yaml`。
 
@@ -84,12 +84,13 @@ MY_MCP_BIN: "/absolute/path/to/your-mcp"
   `~/.agents/skills/groot-dev`、`~/.claude/skills/groot-dev`、`~/.codex/skills/groot-dev`、
   `~/.cursor/skills/groot-dev`、`~/.gemini/skills/groot-dev` → Claude 插件缓存
   `~/.claude/plugins/cache/*/groot-dev/*/skills/groot-dev`（按版本号取最新）→ `gd` 内嵌的绝对路径。
-- `_common.sh` 导出 `skill_dir`、`templates_dir`、`workspace_root`、`config_file`，以及解析后的
-  `GROOT_HOME`、`GROOT_URL`、`GROOT_API_KEY`、`GROOT_SOURCE_CACHE_DIR`、`GROOT_DEV_WORKSPACE`、
-  `GROOT_DEV_SKILL`。
+- `_common.sh` 设置 `skill_dir`、`templates_dir`、`workspace_root`、`config_file` 等 shell 变量（不
+  导出），并导出解析后的 `GROOT_HOME`、`GROOT_URL`、`GROOT_API_KEY`、
+  `GROOT_SOURCE_CACHE_DIR`、`GROOT_DEV_WORKSPACE`、`GROOT_DEV_SKILL`（仅 `GROOT_*`/`GROOT_DEV_*`
+  导出）。
 - `GROOT_URL`、`GROOT_API_KEY`、`GROOT_SESSION`：`./gd agent smoke` 中环境变量优先于
-  `.groot-dev.yaml`（`GROOT_SESSION` 是 Web 登录 Cookie，只放环境变量或本机配置，不写进仓库
-  文件）。
+  `.groot-dev.yaml`（`GROOT_SESSION` 是 Web 登录 Cookie：环境变量优先，也可写在本机配置；不要写进
+  仓库文件或 Agent 资产）。
 - `eval "$(./gd env)"`：导出 `GROOT_HOME`、`GROOT_URL`、`GROOT_SOURCE_CACHE_DIR`，以及
   `GROOT_API_KEY` 非空时导出它（stdout 是终端时只打印注释，不显示 Key 值）。
 
@@ -100,8 +101,8 @@ MY_MCP_BIN: "/absolute/path/to/your-mcp"
 
 - 插件容器 `plugins/`：`plugins/` 下不以 `_` 或 `.` 开头的子目录是插件；插件名 = 目录名。
   插件名匹配 `^[a-z0-9][a-z0-9_-]*$`，不能是 `healthz`；`-` 与 `_` 归一后重名不允许共存
-  （`plugins/aa-bb` 与 `plugins/aa_bb` 不能同时存在，`./gd plugin new` 与 `publish --all` 都会
-  检查）。`plugins/` 下 `_` / `.` 开头的目录不当插件枚举。
+  （`plugins/aa-bb` 与 `plugins/aa_bb` 不能同时存在，`./gd plugin new`、`./gd plugin publish` 与
+  `--all` 都会检查）。`plugins/` 下 `_` / `.` 开头的目录不当插件枚举。
 - Agent 容器 `agents/`：`agents/` 下直接包含 `agent.md` 的子目录是 Agent（不含 `agent.md` 的
   目录不当作 Agent）；Agent 名 = 目录名，匹配 `^[A-Za-z][A-Za-z0-9_-]{0,30}$`，不能是 `groot`。
 - 插件与 Agent 分属两个独立命名空间，允许同名（`plugins/demo` 与 `agents/demo` 可共存，互不

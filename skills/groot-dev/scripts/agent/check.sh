@@ -56,8 +56,18 @@ fm_get() {
   val="${val%$'\r'}"
   val="$(trim "$val")"
   case "$val" in
-    \"*\") val="${val#\"}"; val="${val%\"}" ;;
-    \'*\') val="${val#\'}"; val="${val%\'}" ;;
+    \"*\"*)
+      val="${val#\"}"
+      val="${val%%\"*}"
+      ;;
+    \'*\'*)
+      val="${val#\'}"
+      val="${val%%\'*}"
+      ;;
+    *)
+      val="$(printf '%s' "$val" | sed -E 's/[[:space:]]#.*$//')"
+      val="$(trim "$val")"
+      ;;
   esac
   printf '%s' "$val"
 }
@@ -171,6 +181,12 @@ check_agent() {
       if [ ! -f "$sk" ]; then
         fail "Agent $name: skills/$sname 缺少 SKILL.md"
         continue
+      fi
+      if grep -q 'TODO' "$sk"; then
+        fail "Agent $name: skills/$sname/SKILL.md 仍含 TODO 占位，请按 Skill 规范补齐后删除"
+      fi
+      if grep -q '@AGENT_NAME@' "$sk" || grep -q '@SKILL_NAME@' "$sk"; then
+        fail "Agent $name: skills/$sname/SKILL.md 仍含 @AGENT_NAME@/@SKILL_NAME@ 占位"
       fi
       skname="$(fm_get "$sk" name)"
       if [ -z "$skname" ]; then

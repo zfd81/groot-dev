@@ -37,7 +37,15 @@ if [ "$cache_dir" = "/" ] || [ "$cache_dir" = "$HOME" ]; then
 fi
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+parent="$(dirname "$cache_dir")"
+stage=""
+backup=""
+cleanup() {
+  rm -rf "$tmp"
+  if [ -n "$stage" ]; then rm -rf "$stage"; fi
+  if [ -n "$backup" ]; then rm -rf "$backup"; fi
+}
+trap cleanup EXIT
 
 echo "==> 浅克隆 $branch 到临时目录"
 clone_ok=0
@@ -59,15 +67,38 @@ if [ "$clone_ok" -ne 1 ]; then
 fi
 
 echo "==> 生成源码快照（不含 .git）"
-mkdir -p "$tmp/stage"
-if ! git -C "$tmp/src" archive --format=tar HEAD | tar -xf - -C "$tmp/stage"; then
+mkdir -p "$parent"
+stage="$(mktemp -d "$parent/.groot-src.XXXXXX")"
+if ! git -C "$tmp/src" archive --format=tar HEAD | tar -xf - -C "$stage"; then
   echo "错误: 生成源码快照失败；原有缓存未改动" >&2
   exit 1
 fi
 
-mkdir -p "$(dirname "$cache_dir")"
-rm -rf "$cache_dir"
-mv "$tmp/stage" "$cache_dir"
+if [ -e "$cache_dir" ] || [ -L "$cache_dir" ]; then
+  backup="$parent/.groot-src.old.$$"
+  rm -rf "$backup"
+  if ! mv "$cache_dir" "$backup"; then
+    echo "错误: 无法备份原有缓存 ${cache_dir}；原有缓存未改动" >&2
+    exit 1
+  fi
+fi
+if ! mv "$stage" "$cache_dir"; then
+  if [ -n "$backup" ]; then
+    if mv "$backup" "$cache_dir"; then
+      backup=""
+    else
+      echo "错误: 替换缓存失败且无法恢复旧缓存，旧副本保留在 $backup" >&2
+      backup=""
+    fi
+  fi
+  echo "错误: 无法安装新源码缓存到 $cache_dir" >&2
+  exit 1
+fi
+stage=""
+if [ -n "$backup" ]; then
+  rm -rf "$backup"
+  backup=""
+fi
 
 echo "源码缓存: $cache_dir"
 git -C "$tmp/src" log -1 --format='当前源码: %h %s'

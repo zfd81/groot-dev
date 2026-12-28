@@ -99,7 +99,7 @@ curl -sS -X POST "$GROOT_URL/plugins/<插件名>" \
 
 - 插件不热加载：新增、改名、改代码后必须重新发布并重启 Groot。脚本只提醒，不自动重启。
 - `./gd plugin publish --all` 只枚举 `plugins/` 下不以 `_` / `.` 开头的目录，拒绝归一后重名，
-  不触碰 `agents/`。
+  不触碰 `agents/`；单个 `./gd plugin publish <插件名>` 也会检查与其它插件的归一后重名。
 - 发布是真实复制到 `$GROOT_HOME/plugins/<插件名>/`，宿主里的改动会被下次发布覆盖；`README.md`
   与 `config.example.*` 不复制。
 - 重启前确认无活跃会话；重启后以 `$GROOT_URL/web/health` 与 Groot 日志为准，不要只看插件目录
@@ -169,7 +169,7 @@ README 与本插件目录即可安装、部署、调用与排错。
 | 脚本报宿主目录不存在/已存在，或 `插件环境未初始化` | 检查 `.groot-dev.yaml` 的 `GROOT_HOME`；先 `groot plugins init` |
 | 测试报共享环境不存在 / `共享测试环境不存在` | 先执行 `groot plugins init`；已更新共享环境后运行 `./gd plugin sync-venv` |
 | 测试找不到 SDK | 检查 `GROOT_HOME`，确认 Groot 至少启动过一次插件进程 |
-| `./gd plugin new` / `publish --all` 报归一后重名 | 已有插件与目标名 `-`/`_` 归一后相同，改插件名（不能共存） |
+| `./gd plugin new` / `./gd plugin publish` 报归一后重名 | 已有插件与目标名 `-`/`_` 归一后相同，改插件名（不能共存） |
 | 插件日志看不到 | 是否用了 SDK `get_logger`（不是标准库 logging/print）；`logging` 配置与级别 |
 
 不要只看插件目录存在就认为已注册，以 `/web/health` 与 Groot 日志为准。

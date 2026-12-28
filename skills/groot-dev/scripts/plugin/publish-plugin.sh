@@ -8,6 +8,7 @@ usage() {
       ./gd plugin publish --all
 
 插件名即工作区 plugins/ 下的目录名，原样使用不做转换；宿主目录名与插件名相同。
+发布前检查与 plugins/ 下其它插件 -/_ 归一后是否重名（与 --all 相同）。
 发布时先把插件复制到宿主插件目录下的临时目录，成功后整体替换，不创建目录软链。
 config.json / config.yaml 与 models/ 会一起复制；README.md 与 config.example.* 不复制。
 宿主里的修改会被下次发布覆盖。复制或替换失败时保留原有插件，不留半成品。
@@ -164,8 +165,20 @@ if [ "$1" = "--all" ]; then
     exit 1
   fi
 else
-  validate_name "$1" || exit 1
-  publish_one "$1"
+  name="$1"
+  validate_name "$name" || exit 1
+  for dir in "$workspace_root/plugins"/*/; do
+    [ -d "$dir" ] || continue
+    other="$(basename "$dir")"
+    case "$other" in
+      _*|.*) continue ;;
+    esac
+    if [ "$other" != "$name" ] && [ "${other//_/-}" = "${name//_/-}" ]; then
+      echo "错误: $name 与 $other 归一后重名（- 与 _ 换算后相同），不能共存" >&2
+      exit 1
+    fi
+  done
+  publish_one "$name"
 fi
 
 echo "完成。改动插件代码后需要重新 ./gd plugin publish <插件名> 并重启 Groot 才会生效。"

@@ -391,3 +391,84 @@ def test_check_ignores_same_name_plugin(ws: Path, fake_groot):
     assert result.returncode == 0, result.stdout + result.stderr
     assert "结果: 通过" in result.stdout
     assert "plugins" not in result.stdout
+
+
+def test_check_agents_list_with_inline_comment_passes(ws: Path, fake_groot):
+    agent = _setup_valid(ws, fake_groot)
+    (agent / "agent.md").write_text(
+        "---\ndescription: demo agent 用途\nagents: [x1]  # 委派给 x1\n---\n\n正文\n",
+        encoding="utf-8",
+    )
+    result = _check(ws)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "agents 需为" not in result.stdout
+    assert "结果: 通过" in result.stdout
+
+
+def test_check_agents_empty_with_inline_comment_passes(ws: Path, fake_groot):
+    agent = _setup_valid(ws, fake_groot)
+    (agent / "agent.md").write_text(
+        "---\ndescription: demo agent 用途\nagents: []  # 无委派\n---\n\n正文\n",
+        encoding="utf-8",
+    )
+    result = _check(ws)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "结果: 通过" in result.stdout
+
+
+def test_check_agents_self_with_inline_comment_fails(ws: Path, fake_groot):
+    agent = _setup_valid(ws, fake_groot)
+    (agent / "agent.md").write_text(
+        "---\ndescription: demo agent 用途\nagents: [demo-agent]  # 自身\n---\n\n正文\n",
+        encoding="utf-8",
+    )
+    result = _check(ws)
+    assert result.returncode != 0
+    assert "不得包含自身" in result.stdout
+
+
+def test_check_skill_name_inline_comment_and_quoted_hash_passes(ws: Path, fake_groot):
+    agent = _setup_valid(ws, fake_groot)
+    (agent / "skills" / "demo-skill" / "SKILL.md").write_text(
+        '---\nname: demo-skill  # 必填\ndescription: "demo # 触发场景"  # 常驻\n---\n\n步骤\n',
+        encoding="utf-8",
+    )
+    result = _check(ws)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "结果: 通过" in result.stdout
+
+
+def test_check_quoted_agent_description_keeps_hash_inside_quotes(ws: Path, fake_groot):
+    agent = _setup_valid(ws, fake_groot)
+    (agent / "agent.md").write_text(
+        '---\ndescription: "demo # TODO 触发场景"  # 备注\nagents: []\n---\n\n正文\n',
+        encoding="utf-8",
+    )
+    result = _check(ws)
+    assert result.returncode != 0
+    assert "description" in result.stdout
+    assert "TODO" in result.stdout
+
+
+def test_check_skill_todo_placeholder_fails(ws: Path, fake_groot):
+    agent = _setup_valid(ws, fake_groot)
+    (agent / "skills" / "demo-skill" / "SKILL.md").write_text(
+        "---\nname: demo-skill\ndescription: TODO 一句话写清触发场景\n---\n\n步骤\n",
+        encoding="utf-8",
+    )
+    result = _check(ws)
+    assert result.returncode != 0
+    assert "TODO" in result.stdout
+    assert "结果: 失败" in result.stdout
+
+
+@pytest.mark.parametrize("token", ["@AGENT_NAME@", "@SKILL_NAME@"])
+def test_check_skill_template_placeholder_fails(ws: Path, fake_groot, token):
+    agent = _setup_valid(ws, fake_groot)
+    (agent / "skills" / "demo-skill" / "SKILL.md").write_text(
+        f"---\nname: demo-skill\ndescription: demo\n---\n\n# {token}\n",
+        encoding="utf-8",
+    )
+    result = _check(ws)
+    assert result.returncode != 0
+    assert token in result.stdout

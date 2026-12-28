@@ -40,6 +40,10 @@ done
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -n "$skill_dir_arg" ]; then
+  if [ ! -d "$skill_dir_arg" ]; then
+    echo "错误: 技能目录不存在: $skill_dir_arg" >&2
+    exit 1
+  fi
   skill_dir="$(cd "$skill_dir_arg" && pwd -P)"
 else
   skill_dir="$(cd "$script_dir/.." && pwd -P)"

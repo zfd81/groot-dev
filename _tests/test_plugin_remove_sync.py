@@ -142,10 +142,34 @@ def test_sync_clones_github_master_and_excludes_git(tmp_path):
     git_log = log.read_text(encoding="utf-8")
     assert "https://github.com/zfd81/groot.git" in git_log
     assert "--branch master" in git_log
+    assert "--depth 1" in git_log
+    assert "--single-branch" in git_log
+    assert "archive" in git_log
     cache = cache_home / "groot-dev" / "groot-src"
     assert str(cache) in result.stdout
     assert (cache / "docs" / "x.md").is_file()
     assert not (cache / ".git").exists()
+
+
+def test_sync_replaces_existing_cache_and_cleans_stage(tmp_path):
+    fake_bin = tmp_path / "fake-bin"
+    fake_bin.mkdir()
+    log = tmp_path / "git.log"
+    _write_fake_git(fake_bin, log)
+    cache_home = tmp_path / "cache"
+    cache = cache_home / "groot-dev" / "groot-src"
+    cache.mkdir(parents=True)
+    (cache / "old.txt").write_text("old\n", encoding="utf-8")
+    env = {
+        "PATH": f"{fake_bin}:{os.environ['PATH']}",
+        "XDG_CACHE_HOME": str(cache_home),
+        "FAKE_LOG": str(log),
+    }
+    result = run_script("plugin/sync-groot-source.sh", cwd=tmp_path, env=env)
+    assert result.returncode == 0, result.stderr
+    assert (cache / "docs" / "x.md").is_file()
+    assert not (cache / "old.txt").exists()
+    assert not list(cache.parent.glob(".groot-src.*"))
 
 
 def test_sync_failure_keeps_existing_cache(tmp_path):

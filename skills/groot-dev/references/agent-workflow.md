@@ -112,6 +112,8 @@
   过去的 `agent.md`、`mcp/*.json`、`skills/*/SKILL.md`；其它文件原样复制。
 - 增量覆盖，不删除目标目录多出来的文件，只在发现旧文件时打印提示；目标目录若已有旧
   `README.md` 需人工删除。
+- 当多个 Agent 通过相对符号链接共用 MCP/Skill 文件时，被引用的 Agent 也需要一并部署（或运行
+  `./gd agent deploy` 部署全部），否则宿主中会出现悬空链接，且 deploy 会跳过渲染悬空链接。
 - 只处理 `agents/`，同名的 `plugins/<agent>` 不受影响。
 - 不自动重启 Groot，只打印生效提示与健康检查命令；需要向用户确认后重启（Web 界面
   「设置 → 集群管理 → 重启」，或命令行向监督进程发 SIGTERM 后按原方式启动 `groot`，再用
@@ -150,7 +152,8 @@ GROOT_API_KEY=<key> GROOT_SESSION=<cookie> ./gd agent smoke <agent>
 
 - 缺凭证的层打印「跳过」；最终输出 `结果: 部分通过（跳过 N 层；跳过不等于通过）`，退出码 0；
   全部层都执行且通过才是 `结果: 通过`；任一层失败输出 `结果: 失败` 并退出 1。
-- 依赖 `curl`、`jq`。Web 登录 Cookie 从浏览器 `/ui/` 登录后复制，只放环境变量，不写文件。
+- 依赖 `curl`、`jq`。Web 登录 Cookie 从浏览器 `/ui/` 登录后复制；环境变量优先，也可写在本机
+  `.groot-dev.yaml`，不要写进仓库文件或 Agent 资产（`agent.md`、`skills/*/SKILL.md`、`mcp/*.json`）。
 
 ## 7. 删除 Agent（`remove-agent.sh`）
 

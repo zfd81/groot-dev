@@ -118,3 +118,18 @@ def test_new_rejects_existing_non_agent_dir_and_ignores_it_for_others(ws: Path) 
     assert other.returncode == 0, other.stderr
     assert (ws / "agents" / "demo-agent" / "agent.md").is_file()
     assert list(notes.iterdir()) == []
+
+
+def test_new_rejects_existing_host_agent_dir(ws: Path, fake_groot: dict[str, Path]) -> None:
+    (ws / ".groot-dev.yaml").write_text(
+        f"GROOT_HOME: {fake_groot['groot_home']}\nGROOT_URL: http://localhost:8080\n",
+        encoding="utf-8",
+    )
+    host_agent = fake_groot["agents"] / "demo-agent"
+    host_agent.mkdir(parents=True, exist_ok=True)
+    (host_agent / "agent.md").write_text("keep\n", encoding="utf-8")
+    result = _new(ws, "demo-agent")
+    assert result.returncode != 0
+    assert "宿主" in result.stderr
+    assert not (ws / "agents" / "demo-agent").exists()
+    assert (host_agent / "agent.md").read_text(encoding="utf-8") == "keep\n"

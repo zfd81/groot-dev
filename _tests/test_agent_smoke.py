@@ -78,6 +78,7 @@ def test_smoke_health_non_200_fails(ws, fake_groot, fake_curl):
     result = _smoke(ws, fake_curl, extra_env={"FAKE_HEALTH_CODE": "502"})
     assert result.returncode != 0
     assert "502" in result.stdout + result.stderr
+    assert "结果: 失败" in result.stdout
 
 
 def test_smoke_api_non_200_fails(ws, fake_groot, fake_curl):
@@ -118,3 +119,30 @@ def test_smoke_env_overrides_config(ws, fake_groot, fake_curl):
     assert "http://127.0.0.1:9999/web/health" in log
     assert "Authorization: Bearer env-key" in log
     assert "config-key" not in log
+
+
+def test_smoke_health_non_json_fails(ws, fake_groot, fake_curl):
+    _setup_ws(ws, fake_groot)
+    result = _smoke(ws, fake_curl, extra_env={"FAKE_HEALTH_BODY": "not-json"})
+    assert result.returncode != 0
+    assert "不是合法 JSON" in result.stdout + result.stderr
+    assert "结果: 失败" in result.stdout
+
+
+def test_smoke_defaults_to_groot_agent(ws, fake_groot, fake_curl):
+    _setup_ws(ws, fake_groot)
+    result = _smoke(ws, fake_curl, extra_env={"GROOT_SESSION": "session=abc"})
+    assert result.returncode == 0, result.stdout + result.stderr
+    log = fake_curl["log"].read_text(encoding="utf-8")
+    assert "X-Agent-Name: groot" in log
+    assert '"agent_name": "groot"' in log
+
+
+def test_smoke_reads_session_from_config_when_env_unset(ws, fake_groot, fake_curl):
+    _setup_ws(ws, fake_groot)
+    with (ws / ".groot-dev.yaml").open("a", encoding="utf-8") as fh:
+        fh.write('GROOT_SESSION: "session=fromcfg"\n')
+    result = _smoke(ws, fake_curl, "demo-agent")
+    assert result.returncode == 0, result.stdout + result.stderr
+    log = fake_curl["log"].read_text(encoding="utf-8")
+    assert "Cookie: session=fromcfg" in log

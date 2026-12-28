@@ -331,7 +331,8 @@ Superpowers 时**提示用户在所用 agent 中安装（Claude Code 可装
   /web/skills` + `X-Agent-Name`）；凭证优先级环境变量 > `.groot-dev.yaml`（`GROOT_URL`/
   `GROOT_API_KEY`/`GROOT_SESSION`）；缺凭证的层打印「跳过」，输出 `结果: 部分通过（跳过 N 层；
   跳过不等于通过）` 退出 0，全部层执行且通过才是 `结果: 通过`，任一层失败 `结果: 失败` 退出 1；
-  依赖 `curl`/`jq`；Web 登录 Cookie 从浏览器 `/ui/` 登录复制，只放环境变量不写文件。
+  依赖 `curl`/`jq`；Web 登录 Cookie 从浏览器 `/ui/` 登录复制，环境变量优先，也可写在本机
+  `.groot-dev.yaml`，不要写进仓库文件或 Agent 资产（`agent.md`、`skills/*/SKILL.md`、`mcp/*.json`）。
 - 删除（`./gd agent remove`）：默认只打印将删路径（工作区 `agents/<agent>` 与
   `$GROOT_HOME/agents/<agent>`），`--yes` 才删；先确认含 `agent.md`；`groot` 与非法名拒绝；
   提示重启 Groot。

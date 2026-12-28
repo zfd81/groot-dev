@@ -17,9 +17,12 @@ agents/<agent>/
         └── ...              # 可选：该 Skill 的辅助文件（相对 SKILL.md 引用）
 ```
 
-部署时只把 `agent.md`、`mcp/*.json`、`skills/<name>/` 下全部文件复制到
-`$GROOT_HOME/agents/<agent>/`，并渲染其中的 `__VAR__` 占位符；Agent 根级 `README.md` 不部署
-（`skills/*/README.md` 保留）。
+部署时把 `agent.md`、`mcp/*.json`、`skills/<name>/` 下全部文件复制到
+`$GROOT_HOME/agents/<agent>/`；只有 `agent.md`、`mcp/*.json`、`skills/*/SKILL.md` 会渲染其中的
+`__VAR__` 占位符，其它 Skill 辅助文件原样复制（不渲染）。Agent 根级 `README.md` 不部署
+（`skills/*/README.md` 保留）。当多个 Agent 通过相对符号链接共用 MCP/Skill 文件时，被引用的
+Agent 也需要一并部署（或运行 `./gd agent deploy` 部署全部），否则宿主中会出现悬空链接，且
+deploy 会跳过渲染悬空链接。
 
 ## 1. Agent 定义 `agent.md`
 
