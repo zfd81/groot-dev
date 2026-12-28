@@ -281,3 +281,122 @@ def test_conftest_template_sdk_dir_uses_numeric_version_order(tmp_path, monkeypa
     exec(compile(prefix, str(ws / "_tests" / "conftest.py"), "exec"), ns)
     chosen = ns["_sdk_dir"]()
     assert chosen.name == "1.10.0", chosen
+
+
+def _make_plugin(ws: Path, name: str) -> Path:
+    d = ws / "plugins" / name
+    (d / "app").mkdir(parents=True)
+    (d / "app" / "__init__.py").write_text("", encoding="utf-8")
+    (d / "app" / "main.py").write_text("", encoding="utf-8")
+    return d
+
+
+def _dev(ws, fake_groot, fake_skill_dir, *args: str, env: dict[str, str] | None = None):
+    return run_script(
+        "plugin/dev.sh",
+        *args,
+        cwd=ws,
+        env=env or _env(fake_groot),
+        base_dir=fake_skill_dir,
+    )
+
+
+def test_dev_help_lists_log_options(skill_dir):
+    result = run_script("plugin/dev.sh", "--help", cwd=skill_dir)
+    assert result.returncode == 0
+    for option in ("--log-level", "--log-levels", "--log-format"):
+        assert option in result.stdout
+
+
+def test_dev_rejects_unknown_log_level(ws, fake_groot, fake_skill_dir):
+    result = _dev(ws, fake_groot, fake_skill_dir, "does-not-exist", "--log-level", "verbose")
+    assert result.returncode == 2
+    assert "--log-level" in result.stderr
+
+
+def test_dev_rejects_unknown_log_format(ws, fake_groot, fake_skill_dir):
+    result = _dev(ws, fake_groot, fake_skill_dir, "does-not-exist", "--log-format", "xml")
+    assert result.returncode == 2
+    assert "--log-format" in result.stderr
+
+
+def test_dev_rejects_invalid_log_levels_json(ws, fake_groot, fake_skill_dir):
+    result = _dev(
+        ws, fake_groot, fake_skill_dir, "does-not-exist", "--log-levels", '{"demo":debug}'
+    )
+    assert result.returncode == 2
+    assert "--log-levels" in result.stderr
+
+
+def test_dev_missing_workspace_or_plugin_errors(ws, fake_groot, fake_skill_dir):
+    result = _dev(ws, fake_groot, fake_skill_dir, "demo")
+    assert result.returncode != 0
+    assert "工作区" in result.stderr
+    _write_config(ws, fake_groot)
+    result = _dev(ws, fake_groot, fake_skill_dir, "demo")
+    assert result.returncode != 0
+    assert "app/main.py" in result.stderr
+
+
+def test_dev_missing_sdk_errors(ws, fake_groot, fake_skill_dir):
+    _write_config(ws, fake_groot)
+    _make_plugin(ws, "demo")
+    shutil.rmtree(fake_groot["plugins"] / ".sdk")
+    result = _dev(ws, fake_groot, fake_skill_dir, "demo")
+    assert result.returncode != 0
+    assert "SDK" in result.stderr
+
+
+def test_dev_resolves_plugin_relative_to_workspace(ws, fake_groot, fake_skill_dir):
+    _write_config(ws, fake_groot)
+    # 旧平铺布局 ws/demo 不再被识别为插件。
+    old = ws / "demo" / "app"
+    old.mkdir(parents=True)
+    (old / "__init__.py").write_text("", encoding="utf-8")
+    (old / "main.py").write_text("", encoding="utf-8")
+    result = _dev(ws, fake_groot, fake_skill_dir, "demo")
+    assert result.returncode != 0
+    assert "app/main.py" in result.stderr
+
+    plugin = _make_plugin(ws, "demo")
+    sub = ws / "nested" / "dir"
+    sub.mkdir(parents=True)
+    python_bin = fake_groot["plugins"] / ".venv" / "bin" / "python"
+    python_bin.write_text(
+        """#!/usr/bin/env bash
+set -u
+if [ -n "${FAKE_LOG:-}" ]; then
+  link_target="$(cd "$PWD/${FAKE_LINK_NAME:?}" 2>/dev/null && pwd -P || true)"
+  printf 'venv-python PYTHONPATH=%s LOG=%s LEVELS=%s FORMAT=%s ARGS=%s LINK=%s\\n' "${PYTHONPATH:-}" "${GROOT_PLUGIN_LOG_LEVEL:-}" "${GROOT_PLUGIN_LOG_LEVELS:-}" "${GROOT_PLUGIN_LOG_FORMAT:-}" "$*" "$link_target" >> "$FAKE_LOG"
+fi
+exit 0
+""",
+        encoding="utf-8",
+    )
+    env = _env(fake_groot, FAKE_LINK_NAME="demo")
+    result = _dev(
+        sub,
+        fake_groot,
+        fake_skill_dir,
+        "demo",
+        "--log-level",
+        "debug",
+        "--log-format",
+        "json",
+        env=env,
+    )
+    assert result.returncode == 0, result.stderr
+    log = fake_groot["log"].read_text(encoding="utf-8")
+    assert "groot_plugin_sdk.launcher --dev --only demo" in log
+    assert "LOG=debug" in log
+    assert "FORMAT=json" in log
+    assert ".sdk/1.1.0" in log
+    assert f"LINK={plugin.resolve()}" in log
+
+
+def test_dev_rejects_invalid_names_and_traversal(ws, fake_groot, fake_skill_dir):
+    _write_config(ws, fake_groot)
+    for bad in ("../x", "Bad_Name", "healthz", "a/b"):
+        result = _dev(ws, fake_groot, fake_skill_dir, bad)
+        assert result.returncode != 0, bad
+        assert "插件名" in result.stderr, bad
