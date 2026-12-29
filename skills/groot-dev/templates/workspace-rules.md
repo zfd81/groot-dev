@@ -156,7 +156,7 @@
   `结果: 通过`，否则 `结果: 失败` 退出 1（覆盖命名、`agent.md`/Skill/MCP 格式与命名、README 7 章、
   `TODO`/`@AGENT_NAME@` 残留、占位符已定义、密钥特征与机器绝对路径扫描）；`./gd agent smoke
   [agent]`（默认 `groot`）健康检查 / `GROOT_API_KEY` API 层 / `GROOT_SESSION` Web 层，缺凭证的
-  层打印「跳过」，`结果: 部分通过（跳过 N 层；跳过不等于通过）` 退出 0，全部执行且通过才是
+  层打印「跳过」，`结果: 部分通过（跳过 N 层：<层名列表>；跳过不等于通过）` 退出 0，全部执行且通过才是
   `结果: 通过`，任一层失败 `结果: 失败` 退出 1。
 - 部署：`./gd agent deploy [--dry-run] [agent...]` 只复制 `agent.md`、`mcp/`、`skills/`（根级
   `README.md` 不部署，`skills/*/README.md` 保留；`--dry-run` 只预览），预检所有 `__VAR__` 已定义

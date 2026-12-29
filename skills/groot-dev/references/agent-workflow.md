@@ -4,7 +4,7 @@
 
 | 命令 | 底层脚本 | 作用 |
 |------|----------|------|
-| `./gd agent new <agent>` | `new-agent.sh` | 建骨架：`agents/<agent>/` 下的 `agent.md`、`README.md`、`mcp/`、`skills/` |
+| `./gd agent new <agent>` | `new-agent.sh` | 建骨架：`agents/<agent>/` 下的 `agent.md`、`README.md`、`mcp/`、`skills/`；工作区或宿主已有同名目标时报错 |
 | `./gd agent check [agent...]` | `check.sh` | 静态校验 Agent 资产与使用手册（无凭证可跑） |
 | `./gd agent deploy [--dry-run] [agent...]` | `deploy.sh` | 同步 Agent → `$GROOT_HOME/agents/<agent>/`，渲染 `__VAR__` |
 | `./gd agent smoke [agent]` | `smoke.sh` | 三层冒烟：健康检查 / API / Web（默认 `groot`） |
@@ -56,8 +56,9 @@
 2. `writing-plans`：拆设计文档、骨架、实现、校验、部署、冒烟、手册步骤。设计文档写
    `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`，计划写
    `docs/superpowers/plans/`。
-3. `./gd agent new <agent>` 建骨架（`agents/<agent>/agent.md`、`README.md`、`mcp/`、`skills/`）；
-   按 `agent-contract.md` 写 `agent.md`、`skills/<name>/SKILL.md`。
+3. `./gd agent new <agent>` 建骨架（`agents/<agent>/agent.md`、`README.md`、`mcp/`、`skills/`；
+   工作区或宿主 `$GROOT_HOME/agents/<agent>` 已有同名目标时报错，不改写既有路径）；按
+   `agent-contract.md` 写 `agent.md`、`skills/<name>/SKILL.md`。
    委派只在 `agent.md` frontmatter 的 `agents` 声明；**正文禁止写委派内容**：`call_agent`、
    `agent_name`/`task` 参数、可委派名单、按场景路由说明、调用步骤或「委派要求」——Groot 会在
    有可委派对象时自动挂载工具并追加委派说明，重复写会诱导模型输出错误内容。正文只写自身
@@ -127,8 +128,9 @@
   自身/`groot`）、Skill 目录名/`name`（与目录一致且符合命名正则）/`description`、MCP JSON
   语法/顶层必须是对象/`name` 唯一/`isActive` 显式 `true`/`type`/stdio `command` 合规
   （`__VAR__` 占位符、`/bin` 或 `/usr/bin` 等标准系统命令或 PATH 命令名，不能写机器路径、`~`
-  或相对路径）/远程 MCP 有 `baseUrl`、README 7 个核心章节、`description`/README 不得残留
-  `TODO` 或 `@AGENT_NAME@` 占位、占位符在 `.groot-dev.yaml` 中已定义且非空、密钥特征（JWT、
+  或相对路径）/远程 MCP 有 `baseUrl`、README 7 个核心章节、`agent.md`/`README.md`/
+  `skills/*/SKILL.md` 不得残留 `TODO`、`@AGENT_NAME@`、`@SKILL_NAME@` 占位、占位符在
+  `.groot-dev.yaml` 中已定义且非空、密钥特征（JWT、
   `sk-` 形态、长十六进制串）与机器绝对路径（用户主目录、卷挂载、系统 home 目录形式的路径）
   扫描。
 - 需要 `jq`；每个问题输出 `[PASS] ...` / `[FAIL] ...`；无问题输出 `结果: 通过`，否则
@@ -150,7 +152,7 @@ GROOT_API_KEY=<key> GROOT_SESSION=<cookie> ./gd agent smoke <agent>
 3. Web 层（`GROOT_SESSION`，Web 登录 Cookie）：`GET /web/tools`、`GET /web/skills`
    （带 `X-Agent-Name: <agent>`）。
 
-- 缺凭证的层打印「跳过」；最终输出 `结果: 部分通过（跳过 N 层；跳过不等于通过）`，退出码 0；
+- 缺凭证的层打印「跳过」；最终输出 `结果: 部分通过（跳过 N 层：<层名列表>；跳过不等于通过）`，退出码 0；
   全部层都执行且通过才是 `结果: 通过`；任一层失败输出 `结果: 失败` 并退出 1。
 - 依赖 `curl`、`jq`。Web 登录 Cookie 从浏览器 `/ui/` 登录后复制；环境变量优先，也可写在本机
   `.groot-dev.yaml`，不要写进仓库文件或 Agent 资产（`agent.md`、`skills/*/SKILL.md`、`mcp/*.json`）。

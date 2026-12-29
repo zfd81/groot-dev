@@ -338,3 +338,40 @@ def test_skill_no_agent_delegation_mechanics_in_agent_template():
 
     frontmatter, _body = _split_frontmatter(text)
     assert "agents:" in frontmatter, "agent.md 模板 frontmatter 应包含 agents"
+
+
+def test_readme_specs_and_templates_cover_environment_and_errors():
+    plugin_spec = (REFERENCES_DIR / "plugin-readme-spec.md").read_text(encoding="utf-8")
+    agent_spec = (REFERENCES_DIR / "agent-readme-spec.md").read_text(encoding="utf-8")
+    contract = (REFERENCES_DIR / "plugin-contract.md").read_text(encoding="utf-8")
+    plugin_tpl = (SKILL_DIR / "templates" / "plugin" / "plugin-readme.md").read_text(encoding="utf-8")
+    agent_tpl = (SKILL_DIR / "templates" / "agent" / "agent-readme.md").read_text(encoding="utf-8")
+
+    # 环境准备与命令可复制
+    for text in (plugin_spec, agent_spec, plugin_tpl, agent_tpl):
+        assert 'eval "$(./gd env)"' in text
+        assert ".groot-dev.yaml" in text
+        assert "init.sh" in text or "GROOT_HOME" in text
+    assert "API Keys" in plugin_spec and "API Keys" in agent_spec
+    assert "GROOT_SESSION" in agent_spec and "GROOT_SESSION" in agent_tpl
+
+    # 宿主错误信封基准与核对要求
+    for needle in (
+        "invalid_request_error",
+        "invalid_request",
+        "insufficient_permissions",
+        "invalid_api_key",
+        "plugin_unavailable",
+    ):
+        assert needle in contract, needle
+    assert "宿主与 SDK 错误信封基准" in plugin_spec
+    assert "凭常见命名猜" in plugin_spec
+
+    # smoke 实际输出格式与预期一致
+    assert "跳过 N 层：<层名列表>" in agent_spec
+    assert "跳过 N 层：<层名列表>" in agent_tpl
+
+    # 无 MCP 场景与模板提示清理
+    assert "无 MCP" in agent_spec
+    assert "未引用的变量不要列" in agent_spec
+    assert "作者提示" in agent_tpl and "<!--" in agent_tpl

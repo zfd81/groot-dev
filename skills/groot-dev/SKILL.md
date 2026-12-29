@@ -122,10 +122,10 @@ Superpowers 时**提示用户在所用 agent 中安装（Claude Code 可装
    写 `agents/<agent>/mcp/<name>.json`，由你读 MCP 文档/`--help`/源码判定哪些值用 `__VAR__` 或
    `${ENV}`，并把变量名、含义、获取方式同步到 `<agent>/README.md` 第 4 节；`./gd agent check`
    通过；按 `agent-readme-spec.md` 写完 `README.md` 再 `./gd agent check`；`./gd agent deploy`；
-   提醒用户重启 Groot；`./gd agent smoke` 与真实对话验证。
+   提醒用户重启 Groot；`./gd agent smoke <agent>` 与真实对话验证。
 2. **修改 Agent**：先读该 Agent 的 `README.md` 与资产 → 在设计文档记录改动 → 改
    `agent.md`/`skills/`/`mcp/` → `./gd agent check` → `./gd agent deploy` → 提醒重启 Groot →
-   `./gd agent smoke` → 同步 README 对应章节。
+   `./gd agent smoke <agent>` → 同步 README 对应章节。
 3. **新增 MCP**：按 `mcp-cookbook.md` 写 `<agent>/mcp/<name>.json`（`isActive` 显式 `true`、
    `name` 同 Agent 唯一，模板 `templates/agent/mcp-generic.json` 与 `mcp-remote.json`）；新占位符
    对应的变量只加到 `.groot-dev.yaml`，不改脚本；`./gd agent deploy <agent>` 后提示重启
@@ -315,7 +315,8 @@ Superpowers 时**提示用户在所用 agent 中安装（Claude Code 可装
   `结果: 失败` 并退出 1；覆盖 Agent 命名、`agent.md` frontmatter（description 非空、`agents`
   不含自身/`groot`、列表形式）、Skill 目录/name/description、MCP JSON 语法/顶层对象/name 唯一/
   `isActive` 显式 true/type/stdio `command` 合规/远程 `baseUrl` 非空、README 7 个核心章节、
-  `TODO`/`@AGENT_NAME@` 残留、占位符在配置中已定义、密钥特征（JWT、`sk-`、长十六进制）与机器
+  `TODO`/`@AGENT_NAME@`/`@SKILL_NAME@` 残留（`agent.md`、`README.md`、`skills/*/SKILL.md`）、
+  占位符在配置中已定义、密钥特征（JWT、`sk-`、长十六进制）与机器
   绝对路径（用户主目录、卷挂载、系统 home 目录形态）扫描；`./gd agent check <agent>` 只校验
   指定 Agent，指定未知 Agent 报错。
 - 部署（`./gd agent deploy`）：`--dry-run` 只预览（rsync itemize）；预检所选 Agent 的
@@ -329,8 +330,8 @@ Superpowers 时**提示用户在所用 agent 中安装（Claude Code 可装
   任一 MCP 带 `error` 即失败）/ API 层（`GROOT_API_KEY`：`GET /models`、`POST
   /chat/completions` 带 `agent_name`）/ Web 层（`GROOT_SESSION`：`GET /web/tools`、`GET
   /web/skills` + `X-Agent-Name`）；凭证优先级环境变量 > `.groot-dev.yaml`（`GROOT_URL`/
-  `GROOT_API_KEY`/`GROOT_SESSION`）；缺凭证的层打印「跳过」，输出 `结果: 部分通过（跳过 N 层；
-  跳过不等于通过）` 退出 0，全部层执行且通过才是 `结果: 通过`，任一层失败 `结果: 失败` 退出 1；
+  `GROOT_API_KEY`/`GROOT_SESSION`）；缺凭证的层打印「跳过」，输出 `结果: 部分通过（跳过 N 层：
+  <层名列表>；跳过不等于通过）` 退出 0，全部层执行且通过才是 `结果: 通过`，任一层失败 `结果: 失败` 退出 1；
   依赖 `curl`/`jq`；Web 登录 Cookie 从浏览器 `/ui/` 登录复制，环境变量优先，也可写在本机
   `.groot-dev.yaml`，不要写进仓库文件或 Agent 资产（`agent.md`、`skills/*/SKILL.md`、`mcp/*.json`）。
 - 删除（`./gd agent remove`）：默认只打印将删路径（工作区 `agents/<agent>` 与

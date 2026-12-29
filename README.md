@@ -15,6 +15,10 @@ Agent Skills（`SKILL.md` + `scripts/` + `references/` + `templates/` 目录约�
 插件域、`./gd agent ...` Agent 域、`./gd env`）。工作区不再是某个专属工程：插件放
 `plugins/<插件名>/`，Agent 放 `agents/<agent>/`，两者各在自己的容器里互不干扰。
 
+下文把 **Groot 插件** 简称“插件”，把 **Groot Agent（智能体）** 简称“Agent”；两者是两类独立
+资产，分别使用 `./gd plugin ...` 与 `./gd agent ...` 命令，目录、文件格式、发布/部署方式与
+校验规则都不同。
+
 ## 前置条件
 
 - 本机已安装 `groot` 命令（`groot --version` 可用），并可重启本地 Groot（Web 界面「设置 →
@@ -104,32 +108,62 @@ npx skills remove groot-dev                # 或直接删除技能目录 / 软�
 
 ## 首次使用与典型对话
 
-在任意目录（新建空目录或已有工程目录）对 AI 说：
+在任意目录（新建空目录或已有工程目录）对 AI 说。**创建插件与创建 Agent 是两类独立任务**：
+需求里说清是“插件”还是“Agent（智能体）”，技能会进入对应流程（`./gd plugin ...` 或
+`./gd agent ...`）。
+
+**场景一：创建 Groot 插件**
 
 > 我要创建一个 Groot 插件，叫 my-search，作用是……
-> 我要创建一个叫 my-agent 的 Groot 智能体，作用是……
 
-技能会先定位或初始化工作区：向用户确认 `GROOT_HOME`（默认 `~/.groot`）、`GROOT_URL`（默认
-`http://localhost:8080`）、`GROOT_API_KEY`（可空）三项后运行 `init.sh`，在当前目录生成
-`.groot-dev.yaml`、`gd`、`AGENTS.md`、`CLAUDE.md` 与 `.gitignore` 条目；之后按 Superpowers 流程
-完成设计、计划、实现、测试、校验、发布/部署与使用手册，并在需要时提醒你重启 Groot。其他变量
-不预置、没有固定清单：资产里用到什么 `__VAR__` 占位符，就在 `.groot-dev.yaml` 追加同名变量。
+**场景二：创建 Groot Agent（智能体）**
+
+> 我要创建一个叫 my-agent 的 Groot Agent（智能体），作用是……
+
+技能会先定位或初始化工作区：当前目录向上能找到 `.groot-dev.yaml` 就直接使用该工作区；找不到
+时向用户确认 `GROOT_HOME`（默认 `~/.groot`）、`GROOT_URL`（默认 `http://localhost:8080`）、
+`GROOT_API_KEY`（可空）三项，再运行 `bash <技能目录>/scripts/init.sh --groot-home ... --url ...
+--api-key ...`，在当前目录生成 `.groot-dev.yaml`、`gd`、`AGENTS.md`、`CLAUDE.md` 与
+`.gitignore` 条目。之后按 Superpowers 流程走完整个开发：
+
+- **插件**：设计 → 计划 → 实现 → 测试 → 插件用户手册 → 发布到宿主（`./gd plugin publish`）；
+- **Agent**：设计 → 计划 → 写 `agent.md` / `skills/` / `mcp/` → 静态校验 → 使用手册 → 部署到
+  宿主（`./gd agent deploy`）→ 冒烟。
+
+需要重启 Groot 时会提醒你。其他变量不预置、没有固定清单：资产里用到什么 `__VAR__` 占位符，
+就在 `.groot-dev.yaml` 追加同名变量。
+
+常见说法示例（按插件与 Agent 分开列出）：
+
+**公共（工作区与源码）**
+
+| 你想做的事 | 可以直接说 |
+|---|---|
+| 初始化工作区 | “把当前目录初始化为 Groot 开发工作区，`GROOT_HOME` 是 `~/.groot`” |
+| 同步 Groot 官方源码 | “同步 Groot 官方源码” |
+
+**Groot 插件**
 
 | 你想做的事 | 可以直接说 |
 |---|---|
 | 创建插件 | “创建一个 `my-search` 插件，功能是……” |
-| 修改插件 | “给 `my-search` 增加时间范围参数，并更新 README” |
+| 修改插件 | “给 `my-search` 增加时间范围参数，并更新插件 README” |
 | 本地调试插件 | “用 dev 模式启动 `my-search`” |
 | 测试插件 | “跑一下 `my-search` 的测试” |
 | 发布插件 | “发布 `my-search` 到本地 Groot 并帮我验证” |
+| 更新插件手册 | “更新 `my-search` 的插件 README” |
 | 删除插件 | “删掉 `my-search` 插件” |
-| 同步源码 | “同步 Groot 官方源码” |
-| 创建 Agent | “用 `groot-dev` 创建一个叫 `my-agent` 的 Groot Agent，作用是……” |
+
+**Groot Agent（智能体）**
+
+| 你想做的事 | 可以直接说 |
+|---|---|
+| 创建 Agent | “创建一个叫 `my-agent` 的 Groot Agent（智能体），作用是……” |
 | 修改 Agent | “修改 `my-agent`：调整……，并更新使用手册” |
 | 新增 MCP | “给 `my-agent` 加一个 MCP，位置是 `<可执行文件/地址>`，文档是 `<地址>`” |
 | 校验/部署/冒烟 Agent | “校验 `my-agent`，部署到本地 Groot，跑冒烟和真实对话” |
-| 删除 Agent | “删除 `my-agent` Agent” |
-| 维护手册 | “更新 `my-agent`/`my-search` 的使用手册” |
+| 更新使用手册 | “更新 `my-agent` 的使用手册” |
+| 删除 Agent | “删除 `my-agent`” |
 
 你需要配合提供的信息很少：需求目标、要使用的 MCP 位置与文档（如果有）、本机 Groot 的
 `GROOT_HOME` / `GROOT_URL` / `GROOT_API_KEY`，以及重启 Groot 的确认。
@@ -186,8 +220,9 @@ npx skills remove groot-dev                # 或直接删除技能目录 / 软�
 
 **目录规则**
 
-- 工作区根固定条目只有 `.groot-dev.yaml`、`gd`、`AGENTS.md`/`CLAUDE.md`、`.gitignore`、
-  `plugins/`、`agents/`、`_tests/`、`docs/` 以及 `.` 开头的隐藏目录；根目录不放插件或 Agent 目录。
+- 工作区根只放固定条目：`gd`、`AGENTS.md`/`CLAUDE.md`、`plugins/`、`agents/`、`_tests/`、
+  `docs/`，以及 `.` 开头的文件/目录（如 `.groot-dev.yaml`、`.gitignore`、`.git`、`.superpowers/`）；
+  根目录不放插件或 Agent 目录。
 - 插件在 `plugins/<插件名>/`：`plugins/` 下不以 `_` 或 `.` 开头的子目录才是插件，插件名 = 目录名，
   匹配 `^[a-z0-9][a-z0-9_-]*$`、不能是 `healthz`、`-` 与 `_` 归一后重名不允许共存。
 - Agent 在 `agents/<agent>/`：目录必须直接包含 `agent.md` 才是 Agent，Agent 名 = 目录名，匹配
@@ -224,8 +259,9 @@ npx skills remove groot-dev                # 或直接删除技能目录 / 软�
 
 **本机配置 `.groot-dev.yaml`**
 
-扁平 YAML（顶层 `KEY: value`，不支持嵌套/列表/锚点；支持整行/行内 `#` 注释与单/双引号；值里
-不要出现 `#`；`~`、`$HOME`、`${HOME}` 会展开；相对路径按工作区根解析）：
+扁平 YAML（顶层 `KEY: value`，不支持嵌套/列表/锚点；支持整行与行内 `#` 注释、单/双引号；
+`#` 一律按注释起点处理，所以值里不要出现 `#`；`~`、`$HOME`、`${HOME}` 会展开；相对路径按
+工作区根解析）：
 
 ```yaml
 # 本机 Groot 工作目录（插件根 $GROOT_HOME/plugins，Agent 部署目标 $GROOT_HOME/agents/<agent>）
@@ -266,11 +302,11 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
 | `./gd plugin new <插件名>` | 创建插件骨架：调 `groot plugins create`、移入 `plugins/<插件名>/`、真实复制回宿主、建 `_tests/<插件名>/` 与 README 骨架；保留旧别名 `create` |
 | `./gd plugin dev <插件名> [--log-level ...] [--log-levels JSON] [--log-format ...]` | SDK dev 模式启动单个插件（调试路径 `/<插件名>`，不校验 API Key/权限、不经过 Groot 代理） |
 | `./gd plugin test [pytest 参数...]` | 用 `_tests/.venv` 运行 `_tests` 下测试；带路径参数时不自动附加 `_tests` |
-| `./gd plugin publish <插件名>` / `./gd plugin publish --all` | 真实复制到 `$GROOT_HOME/plugins/<插件名>`（`--all` 枚举 `plugins/` 下所有插件） |
+| `./gd plugin publish <插件名>` / `./gd plugin publish --all` | 真实复制到 `$GROOT_HOME/plugins/<插件名>`（`--all` 枚举 `plugins/` 下所有插件）；单名与 `--all` 都会先校验 `-`/`_` 归一重名 |
 | `./gd plugin remove <插件名> [--yes]` | 删除插件：默认只打印将删路径，`--yes` 才执行 |
 | `./gd plugin spull` | 同步 Groot 官方源码（`zfd81/groot.git` 的 `master`）到只读缓存 |
 | `./gd plugin sync-venv` | 重新复制共享 `.venv` 到 `_tests/.venv` |
-| `./gd agent new <agent>` | 创建 Agent 骨架：`agents/<agent>/` 下的 `agent.md`、`README.md`、`mcp/`、`skills/` |
+| `./gd agent new <agent>` | 创建 Agent 骨架：`agents/<agent>/` 下的 `agent.md`、`README.md`、`mcp/`、`skills/`；工作区或宿主已有同名目标时报错 |
 | `./gd agent check [agent...]` | 静态校验 Agent 资产与使用手册（无凭证也可跑） |
 | `./gd agent deploy [--dry-run] [agent...]` | 预检并渲染 `__VAR__`，同步到 `$GROOT_HOME/agents/<agent>/`；省略 Agent 名 = 部署全部 |
 | `./gd agent smoke [agent]` | 三层冒烟：健康检查 / API 层 / Web 层（默认 `groot`） |
@@ -281,6 +317,7 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
 常用组合：
 
 ```bash
+# 插件
 ./gd plugin new <插件名>
 ./gd plugin dev <插件名> [--log-level debug] [--log-levels '{"<插件名>":"debug"}'] [--log-format json]
 ./gd plugin test -v
@@ -289,12 +326,14 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
 ./gd plugin remove <插件名>            # 只打印将删除路径；加 --yes 执行
 ./gd plugin sync-venv
 ./gd plugin spull
+# Agent
 ./gd agent new <agent>
 ./gd agent check <agent>
 ./gd agent deploy --dry-run <agent>
 ./gd agent deploy <agent>
 ./gd agent smoke <agent>
 ./gd agent remove <agent>              # 只打印将删除路径；加 --yes 执行
+# 公共
 ./gd env
 ```
 
@@ -338,7 +377,7 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
 
 ### Agent
 
-1. **创建**：`brainstorming` 定边界（解决什么、不解决什么、输入输出；只是某条流程优先做成
+1. **创建**：`brainstorming` 定边界（解决什么、不解决什么、输入输出；只是某条固定流程优先做成
    Skill；需要外部能力时用自定义通用 MCP；能用现有工具组合解决的不新增 MCP；定是否拆分多 Agent
    与委派范围）→ 设计文档写 `docs/superpowers/specs/`、`writing-plans` 写计划到
    `docs/superpowers/plans/` → `./gd agent new <agent>` → 按 `agent-contract.md` 写 `agent.md`
@@ -347,8 +386,8 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
    `./gd agent check <agent>` → 按 `agent-readme-spec.md` 写完 `README.md` → 再 `./gd agent check`
    → `./gd agent deploy <agent>` → 提醒重启 Groot → `./gd agent smoke <agent>` 与真实对话。
 2. **修改**：读该 Agent 的 `README.md` 与资产 → 更新设计文档 → 改 `agent.md`/`skills/`/`mcp/` →
-   `./gd agent check` → `./gd agent deploy` → 提醒重启 Groot → `./gd agent smoke` → 同步 README
-   对应章节。
+   `./gd agent check` → `./gd agent deploy` → 提醒重启 Groot → `./gd agent smoke <agent>` → 同步
+   README 对应章节。
 3. **新增 MCP**：`agents/<agent>/mcp/<name>.json`（模板 `templates/agent/mcp-generic.json` 与
    `mcp-remote.json`）：同 Agent 内 `name` 唯一（建议文件名 = name）、`isActive` 必须显式
    `true`、`type` 只支持 `stdio`/`sse`/`streamable_http`；stdio 的 `command` 机器相关路径用
@@ -361,7 +400,8 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
    否则 `结果: 失败` 并退出 1；覆盖 Agent 命名、`agent.md` frontmatter（description 非空、
    `agents` 不含自身/`groot`、列表形式）、Skill 目录/name/description、MCP JSON 语法/顶层对象/
    name 唯一/`isActive` 显式 true/type/stdio `command` 合规/远程 `baseUrl` 非空、README 7 个核心
-   章节、`TODO`/`@AGENT_NAME@` 残留、占位符在配置中已定义、密钥特征与机器绝对路径扫描。
+   章节、`TODO`/`@AGENT_NAME@`/`@SKILL_NAME@` 残留（`agent.md`、`README.md`、`skills/*/SKILL.md`）、
+   占位符在配置中已定义、密钥特征与机器绝对路径扫描。
 5. **部署**：`./gd agent deploy --dry-run <agent>` 只预览；`./gd agent deploy <agent>` 预检所有
    `__VAR__` 已定义且非空后 rsync 到 `$GROOT_HOME/agents/<agent>/` 并渲染目标中的 `agent.md`、
    `mcp/*.json`、`skills/*/SKILL.md`。未知目标（无 `agent.md`）与 `GROOT_HOME` 不存在报错；不自动
@@ -370,11 +410,16 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
    `GET /web/health`，任一 MCP 带 `error` 即失败）/ API 层（`GROOT_API_KEY`：`GET /models`、
    `POST /chat/completions` 带 `agent_name`）/ Web 层（`GROOT_SESSION`：`GET /web/tools`、`GET
    /web/skills` + `X-Agent-Name`）。凭证优先级：环境变量 > `.groot-dev.yaml`。缺凭证的层打印
-   「跳过」，输出 `结果: 部分通过（跳过 N 层；跳过不等于通过）` 退出 0；全部层执行且通过才是
-   `结果: 通过`；任一层失败 `结果: 失败` 退出 1。也可手动真实对话：
-   `curl -s "$GROOT_URL/chat/completions" -H "Authorization: Bearer <你的 API Key>" -H
-   'Content-Type: application/json' -d '{"user":"manual-verify","agent_name":"<agent>","messages":
-   [{"role":"user","content":"你好"}]}'`（路径不带 `/v1`）。
+   「跳过」，输出 `结果: 部分通过（跳过 N 层：<层名列表>；跳过不等于通过）` 退出 0；全部层执行且通过才是
+   `结果: 通过`；任一层失败 `结果: 失败` 退出 1。也可手动真实对话（路径不带 `/v1`）：
+
+   ```bash
+   curl -s "$GROOT_URL/chat/completions" \
+     -H "Authorization: Bearer <你的 API Key>" \
+     -H 'Content-Type: application/json' \
+     -d '{"user":"manual-verify","agent_name":"<agent>","messages":[{"role":"user","content":"你好"}]}'
+   ```
+
 7. **删除**：`./gd agent remove <agent>` 默认只打印将删路径（工作区 `agents/<agent>` 与
    `$GROOT_HOME/agents/<agent>`），确认后 `--yes` 才删；`groot` 与非法名拒绝；删除后重启 Groot。
 
@@ -383,14 +428,14 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
 | 现象 | 处理 |
 |---|---|
 | AI 没识别到技能 | 确认已安装且新开会话；在需求中明确提到 `groot-dev` 技能 |
-| 提示找不到工作区 / `.groot-dev.yaml` | 在要作为工作区根的目录运行 `init.sh`；或设置环境变量 `GROOT_DEV_WORKSPACE` 指向含 `.groot-dev.yaml` 的目录（脚本从 `$PWD` 向上查找） |
-| `./gd` 找不到技能目录 | 设置 `GROOT_DEV_SKILL=<技能目录>`；或重新运行 `init.sh` 重写 `./gd`（不覆盖已有配置） |
+| 提示找不到工作区 / `.groot-dev.yaml` | 在要作为工作区根的目录运行 `bash <技能目录>/scripts/init.sh`；或设置环境变量 `GROOT_DEV_WORKSPACE` 指向含 `.groot-dev.yaml` 的目录（脚本从 `$PWD` 向上查找） |
+| `./gd` 找不到技能目录 | 设置 `GROOT_DEV_SKILL=<技能目录>`；或运行 `bash <技能目录>/scripts/init.sh` 重写 `./gd`（不覆盖已有配置） |
 | 发布/部署后不生效 | 插件不热加载：发布后需重启 Groot；Agent 的 `agent.md`、`mcp/` 需重启 Groot，`skills/` 下一次请求即生效；确认是否重新 publish/deploy，以及工作区是否唯一源码（宿主改动会被覆盖） |
 | `/chat/completions` 或 `/models` 返回 401 | 检查 `GROOT_API_KEY` 是否有效、是否放进环境变量或本机 `.groot-dev.yaml`；请求路径不要加 `/v1` |
 | `/web/tools`、`/web/skills` 返回 401 | 这两个接口需要 Web 登录 Cookie（`GROOT_SESSION`），API Key 不能替代；从浏览器 `/ui/` 登录复制，环境变量优先，也可写在本机 `.groot-dev.yaml`，不要写进仓库文件或 Agent 资产 |
 | 部署报 `未定义的配置变量` / `配置变量为空` | 在 `.groot-dev.yaml` 补齐资产实际用到的 `__VAR__` 同名变量且非空；先跑 `./gd agent check` 可提前发现；不要把密钥写入仓库 |
 | 占位符未定义或渲染不对 | 确认写的是 `__UPPER_SNAKE__`（对应 `.groot-dev.yaml` 同名 `KEY: VALUE`），`${ENV}` 只用于 MCP 的 `args`/`env`/`headers` 并由 Groot 进程环境提供；配置值里不要有 `#` |
-| 冒烟显示 `部分通过（跳过 N 层）` | 对应层缺凭证：设置 `GROOT_API_KEY` 或 `GROOT_SESSION`；跳过不等于通过 |
+| 冒烟显示 `部分通过（跳过 N 层：<层名列表>）` | 对应层缺凭证：设置 `GROOT_API_KEY` 或 `GROOT_SESSION`；跳过不等于通过 |
 | `/web/health` 中某 MCP 有 `error` 或 `tools_count: 0` | 检查 MCP 的 `command` 是否渲染为可执行路径、`args`/`env` 引用的本地目录或外部组件是否就绪、`${ENV}` 变量是否注入 Groot 进程环境；改完重启 Groot |
 | 插件测试提示共享环境不存在 | 先执行 `groot plugins init`；共享环境更新后运行 `./gd plugin sync-venv` 刷新 `_tests/.venv` |
 | 插件权限不生效或 403 | 按插件 README 的片段手工修改 `$GROOT_HOME/plugins/plugin.yaml` 的 `permission` 键与超时并重启 Groot（脚本不读写该文件） |

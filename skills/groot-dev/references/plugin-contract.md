@@ -86,6 +86,24 @@ plugins/<插件名>/
 - 不手动设置 `Content-Length`，不用 `X-Groot-*` 作自定义头，响应头值必须 ASCII。
 - 请求体上限 200 MiB；大文件要校验声明大小并限制读取量。
 
+## 宿主与 SDK 错误信封基准（手册错误表核对用）
+
+以下为当前 Groot v1.0.0 宿主 / SDK 返回的通用错误信封，编写插件 README 错误表时必须以此为准，
+或按实际运行的 Groot 版本抓真实响应 / 读 Groot 源码核对；**不得凭常见命名猜测**（例如 404 不是
+`not_found`，403 不是 `permission_denied`）。`param` 无值时序列化为 `null`。
+
+| 状态码 | error.type / error.code | 来源与触发 | 说明 |
+|---|---|---|---|
+| 400 | `invalid_request_error` / `invalid_request`（或插件 `APIError` 自定义 `code`） | 插件进程内 SDK/FastAPI 参数校验，或插件抛 `APIError` | 参数校验时 `param` 为首个出错字段（如 `text`）；业务错误可自定义 `code`（如 `text_too_long`） |
+| 401 | `authentication_error` / `invalid_api_key` | Groot 认证中间件 | API Key 缺失、无效或过期；`param` 为 null |
+| 403 | `permission_error` / `insufficient_permissions` | Groot 权限中间件 | 权限点不足（`plugin.yaml` 的 `permission.<插件名>`）；`param` 为 null |
+| 404 | `invalid_request_error` / `invalid_request` | Groot 路由兜底 / 插件代理 | 路径不存在、插件未注册或访问非精确 `/plugins/<插件名>`（含子路径）；`param` 为 null |
+| 405 | `invalid_request_error` / `invalid_request` | Groot 路由 / 方法兜底 | HTTP 方法不在 `METHODS` 内；`param` 为 null |
+| 503 | `api_error` / `plugin_unavailable` | 插件 SDK 就绪门 / 启动失败 | 插件未就绪或启动失败（如 `config.json` 非法）；`param` 为 null |
+
+插件 README「错误」表要覆盖与本插件相关的宿主通用错误（至少 401/403/404/405/503）和本插件业务
+错误；每行的状态码、`type`、`code`、`param` 用真实响应、插件测试或 Groot 源码核对后再写。
+
 ## 并发与流式
 
 - 所有插件共享 GIL 与 CPU；线程池不能无限扩，不要每请求起无上限线程/子进程。
