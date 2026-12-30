@@ -121,10 +121,12 @@ npx skills remove groot-dev                # 或直接删除技能目录 / 软�
 >
 > 新建一个 AI 应用，用 Groot 做 AI 端，功能是……
 
-应用集成是**建立应用前、设计与架构阶段**使用的能力：AI 会读 `references/app-integration.md`，
-把 Groot 的对外接口（`/chat/completions`、`/models`、会话 `/sess/*`、流式 SSE、错误信封等）、
-认证（`GROOT_URL`/`GROOT_API_KEY` 取自 `.groot-dev.yaml`）、注意事项写进应用设计与架构，默认“应用后端直接通过 HTTP API 调用 Groot、前端不持有 API Key”。应用架构确定后如需专属 Groot
-Agent/插件，再进入下面的创建 Agent / 创建插件流程。
+应用集成是**建立应用前、设计与架构阶段**使用、并贯穿实现与验收的能力：AI 会读
+`references/app-integration.md`，把 Groot 的职责边界与能力选型、对外接口（`/chat/completions`、
+`/models`、会话 `/sess/*`、流式 SSE、错误信封等）、配置与权限点（`GROOT_URL`/`GROOT_API_KEY`
+取自 `.groot-dev.yaml`）、会话/并发/流式设计写进设计与架构，并在设计文档写一节「Groot 集成
+设计」；默认“应用后端直接通过 HTTP API 调用 Groot、前端不持有 API Key”。实现完成后按文档的
+验收清单核对。应用架构确定后如需专属 Groot Agent/插件，再进入下面的创建 Agent / 创建插件流程。
 
 **场景二：创建 Groot 插件**
 
@@ -388,8 +390,9 @@ Agent/插件，再走下面的插件/Agent 流程。
 - 应用后端直接使用 Groot 作为 AI 端（`/chat/completions`、`/models`、`/sess/*`、`/chat/*`、
   `/audio/*`、`/image/understanding` 等），不自行直连模型；前端不持有 API Key；应用后端封装一层
   Groot 客户端统一处理鉴权、`user`、超时重试、SSE 解析与错误映射。
-- 路径不带 `/v1`；API Key 调用必须带 `user`（`/chat/completions` 用请求体，会话/对话类接口用
-  请求头）；流式 SSE 以 `data: [DONE]` 结束；错误统一为 OpenAI 错误信封
+- 路径不带 `/v1`；`/chat/completions` 与会话/对话类接口必须带 `user`（前者用请求体，后者用
+  请求头；`/models`、`/audio/*`、`/image/understanding` 不要求）；API Key 需勾选对应权限点；
+  流式 SSE 以 `data: [DONE]` 结束；错误统一为 OpenAI 错误信封
   `{"error":{message,type,param,code}}`；用 OpenAI SDK 时 `base_url` 设为 `GROOT_URL`（不带
   `/v1`），扩展字段（`user`/`session_id`/`agent_name`）通过附加字段传。
 - 接口细节、字段表、错误码、会话/并发/流式设计、配置项清单、测试与验收清单、排错速查以
@@ -523,7 +526,7 @@ curl -s -H "Authorization: Bearer $GROOT_API_KEY" "$GROOT_URL/models"
 skills/groot-dev/
 ├── SKILL.md                       # 技能入口：工作区定位/初始化、Superpowers 流程、主要场景、命令与硬性约束摘要
 ├── references/
-│   ├── app-integration.md         # 应用集成：Groot 对外接口、认证、格式、SSE、错误信封、架构检查清单
+│   ├── app-integration.md         # 应用集成：职责边界/选型/配置/接口/错误/会话并发/流式/运维/验收排错/curl
 │   ├── config.md                  # 统一配置、扁平 YAML、占位符、环境变量、目录规则、测试环境、源码缓存
 │   ├── plugin-contract.md         # 插件目录/入口/请求响应/并发流式/日志/一致性
 │   ├── plugin-workflow.md         # 插件开发调试、装依赖、权限超时、测试、排错、发布前清单
