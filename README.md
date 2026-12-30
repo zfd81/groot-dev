@@ -359,6 +359,53 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
 ./gd env
 ```
 
+## 应用集成（用 Groot 开发 AI 应用）概览
+
+**什么时候用**：新建或设计一个 AI 应用，说“我要使用 Groot / 用 Groot 做 AI 端 / 用 Groot 开发
+AI 应用”时。定位在**应用建立前、设计与架构阶段**：让 AI 在设计里就把 Groot 作为应用的 AI 端，
+而不是写代码时再临时对接。本阶段**不创建 Agent 或插件**；应用架构确定后如需专属 Groot
+Agent/插件，再走下面的插件/Agent 流程。
+
+**技能会做什么**：
+
+1. 定位或初始化工作区，读取 `.groot-dev.yaml` 的 `GROOT_URL`、`GROOT_API_KEY`；
+2. 读 `references/app-integration.md`（Groot 对外接口、认证、请求/响应、SSE 流式、错误信封、
+   注意事项、架构检查清单）；
+3. 用 `brainstorming` 完成应用设计与架构：按检查清单确认 Groot 承担哪些 AI 能力、调用层与
+   Key 保管、流式透传与取消、会话 ID 持久化与用户隔离、默认 Agent 还是指定 `agent_name`、
+   错误映射与降级、健康检查等，写入设计文档；
+4. 应用开发时由应用后端按文档对接 Groot；架构定了之后若需要专属 Agent/插件，再按对应流程
+   开发，并把 Agent 名、插件路径与权限写进应用配置。
+
+**推荐接入方式**：
+
+```text
+前端 → 应用后端（持有 GROOT_API_KEY，通过 HTTP 调 Groot）→ Groot（GROOT_URL）
+```
+
+- 应用后端直接使用 Groot 作为 AI 端（`/chat/completions`、`/models`、`/sess/*`、`/chat/*`、
+  `/audio/*`、`/image/understanding` 等），不自行直连模型；前端不持有 API Key。
+- 路径不带 `/v1`；API Key 调用必须带 `user`（`/chat/completions` 用请求体，会话/对话类接口用
+  请求头）；流式 SSE 以 `data: [DONE]` 结束；错误统一为 OpenAI 错误信封
+  `{"error":{message,type,param,code}}`。
+- 接口细节、字段表、错误码与约束以 `references/app-integration.md` 为准；有疑问时以 Groot
+  源码只读缓存与当前服务版本为准。
+
+**工作区会增加什么**：缺 `.groot-dev.yaml` 时先运行 `init.sh`，生成 `.groot-dev.yaml`、
+`./gd`、`AGENTS.md`/`CLAUDE.md` 规则片段与 `.gitignore` 条目；不创建 `plugins/`、`agents/`、
+`_tests/`，不触碰 `$GROOT_HOME`，不自动 git commit。已有 `.groot-dev.yaml` 时只读取，不重复
+初始化。
+
+**验证连通性**：
+
+```bash
+eval "$(./gd env)"
+curl -s "$GROOT_URL/web/health"                                  # 免认证健康检查
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" "$GROOT_URL/models"
+```
+
+`GROOT_API_KEY` 在 Groot Web 界面「设置 → API Keys」创建后写入本机 `.groot-dev.yaml`（不提交）。
+
 ## 插件与 Agent 工作流程概览
 
 所有开发与修改都先按 Superpowers 流程走：需求澄清/设计 `brainstorming` → 实施计划

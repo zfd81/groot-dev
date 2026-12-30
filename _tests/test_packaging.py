@@ -341,6 +341,7 @@ def test_readme_install_and_layout():
         "Superpowers",
         "应用集成",
         "我要使用 Groot",
+        "## 应用集成（用 Groot 开发 AI 应用）概览",
     ]
     missing = [keyword for keyword in required if keyword not in text]
     assert missing == [], f"README.md 缺少: {missing}"
