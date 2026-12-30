@@ -256,9 +256,12 @@ OpenAI `chat.completion` 对象，扩展字段 `session_id`：
 等，不是 HTTP 错误码）。应用按 `error` 字段结束本轮并保留已收到内容，不要把它当正文拼接。
 
 **取消**（客户端断开/stop）不写错误事件：**流式没有 `finish_reason: "error"`**（该值只用于
-4.3 非流式响应），取消时以可选的 usage chunk 与 `data: [DONE]` 结束。调用方结合本地取消状态
-判断：本地发起过 stop/断开则按取消处理；否则若既没有 `error` 事件、也没有正常终态
-`finish_reason`（如 `stop`/`length`）就收到 `[DONE]`，按流中断/不完整处理，不要当作成功完成。
+4.3 非流式响应），取消时以可选的 usage chunk 与 `data: [DONE]` 结束。`finish_reason` 是每轮
+ReAct 的阶段结束标记，一次对话可出现多次（如 `tool_calls` 后仍会继续下一轮，中间也可能出现
+`stop`），只有 `data: [DONE]` 才表示本轮流结束，不要把第一个非空 `finish_reason` 当作整轮结束
+或据此截断 SSE 转发。判定本轮结果：收到 `error` 事件按失败处理；本地发起过 stop/断开按取消
+处理；二者都没有且收到 `[DONE]` 按正常结束处理（不要因为没看见 finish 事件就判失败或重试——
+上游模型可能不返回 `finish_reason`）。
 
 ```text
 data: {"id":"...","object":"chat.completion.chunk","created":1700000000,"model":"model-name","session_id":"sid-xxx","choices":[{"index":0,"delta":{"role":"assistant","content":"你"},"finish_reason":null}],"usage":null}
@@ -412,7 +415,9 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 
 - **后端透传**：应用后端读取 Groot 的 SSE（按行/按 `data:` 解析，注意 chunk 可能跨网络包拆分），
   把 `choices[0].delta`（首块含 `role: "assistant"`，正文在 `content`，推理模型可能有
-  `reasoning_content`，还可能带 `tool_calls`/工具结果）、`finish_reason`、错误事件转发给前端
+  `reasoning_content`，还可能带 `tool_calls`/工具结果）、`finish_reason`（每轮 ReAct 的阶段
+  结束标记，一次对话可出现多次；只有 `data: [DONE]` 才表示本轮流结束，不要把第一个非空
+  `finish_reason` 当作整轮结束）、错误事件转发给前端
   （可直接 SSE 透传，也可转换为前端协议如 NDJSON/WebSocket 消息）；委派执行时 chunk 还可能带
   `agent_name`/`chat_id`/`parent_chat_id`。解析器遇到未知 delta 字段应忽略而不是报错；
   `data: [DONE]` 表示结束，不要当 JSON 解析。

@@ -222,6 +222,14 @@ def test_app_integration_doc_has_no_known_wrong_statements():
         assert wrong not in text, f"app-integration.md 仍含错误表述: {wrong}"
 
 
+def test_app_integration_doc_finish_reason_semantics():
+    """finish_reason 是每轮阶段标记，不能把缺少 finish 事件判成失败。"""
+    text = (REFERENCES_DIR / "app-integration.md").read_text(encoding="utf-8")
+    assert "一次对话可出现多次" in text
+    assert "只有 `data: [DONE]` 才表示本轮流结束" in text
+    assert "按流中断/不完整处理" not in text
+
+
 def test_skill_files_free_of_forbidden_tokens_and_machine_paths():
     problems = []
     for path in sorted(SKILL_DIR.rglob("*")):
