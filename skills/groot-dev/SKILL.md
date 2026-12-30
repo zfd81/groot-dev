@@ -1,6 +1,6 @@
 ---
 name: groot-dev
-description: 创建、修改、调试、测试、发布、删除 Groot 插件与 Groot Agent（智能体），写或更新使用手册，配置通用 MCP，把插件或 Agent 部署到本地 Groot，同步 Groot 官方源码，或用 Groot 开发 AI 应用（接入 Groot 作为 AI 端）时使用。用户说“创建一个 xxx 插件 / 做个 Groot 插件 / 改插件 / 调试插件 / 发布插件 / 删插件 / 创建一个 xxx 智能体 / 做个 Groot Agent / 改 agent / 发布 agent / 删 agent / 测 agent / 同步 Groot 源码”时必须使用本技能；用户说“我要使用 Groot / 用 Groot 开发 / 用 Groot 做 AI 端 / 新建 AI 应用”时也必须使用本技能，先按应用集成场景在应用设计与架构阶段引入 Groot，并配合 Superpowers 流程完成设计与实现。
+description: 创建、修改、调试、测试、发布、删除 Groot 插件与 Groot Agent（智能体），写或更新使用手册，配置通用 MCP，把插件或 Agent 部署到本地 Groot，同步 Groot 官方源码，或用 Groot 开发 AI 应用（接入 Groot 作为 AI 端）时使用。用户说“创建一个 xxx 插件 / 做个 Groot 插件 / 改插件 / 调试插件 / 发布插件 / 删插件 / 创建一个 xxx 智能体 / 做个 Groot Agent / 改 agent / 发布 agent / 删 agent / 测 agent / 同步 Groot 源码”时必须使用本技能；用户说“我要使用 Groot / 用 Groot 开发 / 用 Groot 做 AI 端 / 新建 AI 应用”时也必须使用本技能：先判断是应用集成还是插件/Agent 场景，应用集成在应用设计与架构阶段引入 Groot，并配合 Superpowers 流程完成设计与实现。
 ---
 
 # Groot 开发（groot-dev）
@@ -131,8 +131,8 @@ Superpowers 时**提示用户在所用 agent 中安装（Claude Code 可装
    实现完成后按第 9.2 节验收清单逐项核对，并按第 9.3 节排错速查排查问题。
 3. 本阶段**不创建 Agent 或插件**；应用架构确定后，如果应用需要专属 Groot Agent 或插件，再按
    下面的 Agent / 插件场景开发，并把 Agent 名、插件路径与权限写进应用配置。
-4. 接口细节有疑问时以源码只读缓存与当前 Groot 版本为准（见 `references/app-integration.md`
-   第 11 节）。
+4. 源码只读缓存缺失或过旧时，在工作区根运行 `./gd plugin spull`；接口细节以缓存中的 Groot
+   官方 `README.md`、实现与当前 Groot 版本为准（见 `references/app-integration.md` 第 11 节）。
 
 ### 插件
 

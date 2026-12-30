@@ -368,18 +368,10 @@ AI 应用”时。定位在**应用建立前、设计与架构阶段**：让 AI 
 而不是写代码时再临时对接。本阶段**不创建 Agent 或插件**；应用架构确定后如需专属 Groot
 Agent/插件，再走下面的插件/Agent 流程。
 
-**技能会做什么**：
-
-1. 定位或初始化工作区，读取 `.groot-dev.yaml` 的 `GROOT_URL`、`GROOT_API_KEY`；
-2. 读 `references/app-integration.md`（职责边界、能力选型、配置项、接口参考、错误映射、会话/
-   并发/流式设计、安全与运维、测试验收与排错、Agent/插件衔接、curl 示例）；
-3. 用 `brainstorming` 完成应用设计与架构：按能力选型决策表选接口/Agent/插件，并在设计文档里写
-   一节「Groot 集成设计」，按架构设计检查清单逐条确认 Groot 承担哪些 AI 能力、调用层与 Key
-   保管、配置项、流式透传与取消、会话 ID 持久化与并发、默认 Agent 还是指定 `agent_name`、错误
-   映射与降级、健康检查等；
-4. 应用实现时由应用后端按文档对接 Groot，实现完成后按文档的验收清单逐项核对、按排错速查排查；
-   架构定了之后若需要专属 Agent/插件，再按对应流程开发，并把 Agent 名、插件路径与权限写进
-   应用配置。
+**技能会做什么**：读取 `.groot-dev.yaml` 的 `GROOT_URL`、`GROOT_API_KEY`，读
+`references/app-integration.md`，用 `brainstorming` 完成应用设计与架构，在设计文档里写一节
+「Groot 集成设计」并逐条确认架构检查清单；实现时按文档对接 Groot，完成后按验收清单核对、
+按排错速查排查。
 
 **推荐接入方式**：
 
@@ -394,14 +386,11 @@ Agent/插件，再走下面的插件/Agent 流程。
   请求头；`/models`、`/audio/*`、`/image/understanding` 不要求）；API Key 需勾选对应权限点；
   流式 SSE 以 `data: [DONE]` 结束；错误统一为 OpenAI 错误信封
   `{"error":{message,type,param,code}}`；用 OpenAI SDK 时 `base_url` 设为 `GROOT_URL`（不带
-  `/v1`），扩展字段（`user`/`session_id`/`agent_name`）通过附加字段传。
-- 接口细节、字段表、错误码、会话/并发/流式设计、配置项清单、测试与验收清单、排错速查以
-  `references/app-integration.md` 为准；有疑问时以 Groot 源码只读缓存与当前服务版本为准。
-
-**工作区会增加什么**：缺 `.groot-dev.yaml` 时先运行 `init.sh`，生成 `.groot-dev.yaml`、
-`./gd`、`AGENTS.md`/`CLAUDE.md` 规则片段与 `.gitignore` 条目；不创建 `plugins/`、`agents/`、
-`_tests/`，不触碰 `$GROOT_HOME`，不自动 git commit。已有 `.groot-dev.yaml` 时只读取，不重复
-初始化。
+  `/v1`），`session_id`/`agent_name`/`no_history` 等扩展字段通过附加字段传，`user` 按 SDK 标准
+  参数传（Groot 要求 API Key 调用时必填）。
+- 完整设计指引、接口摘要、错误码、会话/并发/流式设计、配置项、验收与排错以
+  `references/app-integration.md` 为准；字段级细节以 Groot 官方 `README.md` 与源码缓存为准
+  （缓存缺失时先运行 `./gd plugin spull`）。
 
 **验证连通性**：
 
@@ -411,7 +400,8 @@ curl -s "$GROOT_URL/web/health"                                  # 免认证健�
 curl -s -H "Authorization: Bearer $GROOT_API_KEY" "$GROOT_URL/models"
 ```
 
-`GROOT_API_KEY` 在 Groot Web 界面「设置 → API Keys」创建后写入本机 `.groot-dev.yaml`（不提交）。
+`GROOT_API_KEY` 在 Groot Web 界面「设置 → API Keys」创建后写入本机 `.groot-dev.yaml`（不提交）；
+缺 `.groot-dev.yaml` 时技能会先运行 `init.sh` 初始化工作区（不创建插件/Agent、不自动 commit）。
 
 ## 插件与 Agent 工作流程概览
 
