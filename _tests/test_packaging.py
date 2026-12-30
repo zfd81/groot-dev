@@ -154,6 +154,12 @@ EXPECTED_KEYWORDS = {
         "invalid_request_error",
         "不带 `/v1`",
         "应用集成",
+        "前端不持有",
+        "/web/health",
+        "/chat/:sid/:cid/stop",
+        "请求头 `user`",
+        "data: [DONE]",
+        "data:<mime>;base64,<payload>",
     ],
 }
 
