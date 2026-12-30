@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -299,6 +300,8 @@ SKILL_MD_ROUTING_KEYWORDS = [
     "app-integration.md",
     "Groot 集成设计",
     "验收清单",
+    "核心要点速览",
+    "应用集成、插件与 Agent",
 ]
 
 SKILL_MD_DESCRIPTION_KEYWORDS = [
@@ -311,6 +314,8 @@ SKILL_MD_DESCRIPTION_KEYWORDS = [
     "同步",
     "我要使用 Groot",
     "AI 应用",
+    "用 Groot 开发",
+    "新建 AI 应用",
 ]
 
 
@@ -334,6 +339,28 @@ def test_skill_md_frontmatter_and_routing():
 
     missing_body = [word for word in SKILL_MD_ROUTING_KEYWORDS if word not in body]
     assert missing_body == [], f"SKILL.md 正文缺少路由关键词: {missing_body}"
+
+
+def test_skill_app_integration_section_refs_exist():
+    """SKILL.md 应用集成场景里“第 X 节”引用必须在 app-integration.md 有对应标题。"""
+    text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    start = text.find("### 应用集成")
+    end = text.find("### 插件", start)
+    assert start != -1 and end != -1, "SKILL.md 缺少应用集成场景小节"
+    section = text[start:end]
+    refs = re.findall(r"第\s*(\d+(?:\.\d+)?)\s*节", section)
+    assert refs, "应用集成场景未引用 app-integration.md 章节"
+
+    doc = (REFERENCES_DIR / "app-integration.md").read_text(encoding="utf-8")
+    missing = []
+    for ref in refs:
+        if "." in ref:
+            pattern = rf"^### {re.escape(ref)} "
+        else:
+            pattern = rf"^## {re.escape(ref)}\. "
+        if not re.search(pattern, doc, re.M):
+            missing.append(ref)
+    assert missing == [], f"SKILL.md 引用的节号在 app-integration.md 不存在: {missing}"
 
 
 def test_scripts_present_and_executable():

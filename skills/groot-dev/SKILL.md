@@ -1,6 +1,6 @@
 ---
 name: groot-dev
-description: 创建、修改、调试、测试、发布、删除 Groot 插件与 Groot Agent（智能体），写或更新使用手册，配置通用 MCP，把插件或 Agent 部署到本地 Groot，同步 Groot 官方源码，或使用 Groot 开发 AI 应用（接入 Groot 作为 AI 端）时使用。用户说“创建一个 xxx 插件 / 做个 Groot 插件 / 改插件 / 调试插件 / 发布插件 / 删插件 / 创建一个 xxx 智能体 / 做个 Groot Agent / 改 agent / 发布 agent / 删 agent / 测 agent / 同步 Groot 源码”时必须使用本技能；用户说“我要使用 Groot / 用 Groot 做 AI 端 / 用 Groot 开发 AI 应用 / 新建 AI 应用用 Groot”时也必须使用本技能，先按应用集成场景在应用设计与架构阶段引入 Groot，并配合 Superpowers 流程完成设计与实现。
+description: 创建、修改、调试、测试、发布、删除 Groot 插件与 Groot Agent（智能体），写或更新使用手册，配置通用 MCP，把插件或 Agent 部署到本地 Groot，同步 Groot 官方源码，或用 Groot 开发 AI 应用（接入 Groot 作为 AI 端）时使用。用户说“创建一个 xxx 插件 / 做个 Groot 插件 / 改插件 / 调试插件 / 发布插件 / 删插件 / 创建一个 xxx 智能体 / 做个 Groot Agent / 改 agent / 发布 agent / 删 agent / 测 agent / 同步 Groot 源码”时必须使用本技能；用户说“我要使用 Groot / 用 Groot 开发 / 用 Groot 做 AI 端 / 新建 AI 应用”时也必须使用本技能，先按应用集成场景在应用设计与架构阶段引入 Groot，并配合 Superpowers 流程完成设计与实现。
 ---
 
 # Groot 开发（groot-dev）
@@ -72,7 +72,7 @@ Agent Skills 的智能体（Claude Code、Codex、Cursor 等）都可以加载�
 
 ## 强制 Superpowers 流程
 
-所有 Groot 插件与 Agent 的开发、修改都必须使用 Superpowers 流程，**凡能用 Superpowers 的必须
+所有 Groot 应用集成、插件与 Agent 的开发、修改都必须使用 Superpowers 流程，**凡能用 Superpowers 的必须
 使用对应技能，不得跳过、不得绕过或用自行发挥代替**：
 
 | 场景 | 技能 |
@@ -99,9 +99,26 @@ Superpowers 时**提示用户在所用 agent 中安装（Claude Code 可装
 
 ### 应用集成（用 Groot 开发 AI 应用）
 
-先判断用户在做什么：要**新建或设计一个 AI 应用**、说“我要使用 Groot / 用 Groot 做 AI 端 /
-用 Groot 开发 AI 应用”时，走应用集成；要创建/修改/发布 Groot 插件或 Agent 时，走下面的插件/
-Agent 场景（两者的流程不受应用集成影响）。
+先判断用户在做什么：要**新建或设计一个 AI 应用**、说“我要使用 Groot / 用 Groot 开发 /
+用 Groot 做 AI 端 / 新建 AI 应用”时，走应用集成；要创建/修改/发布 Groot 插件或 Agent 时，走
+下面的插件/Agent 场景（两者的流程不受应用集成影响）。
+
+**核心要点速览**（触发后即用；细节、字段表与约束以 `references/app-integration.md` 为准）：
+
+- **是什么**：Groot 是应用的 AI 端服务（模型接入、Agent/Skill、MCP 工具、插件、会话历史、语音与
+  图片）；应用后端直接通过 HTTP API 调 Groot，不自行直连模型，前端不持有 `GROOT_API_KEY`。
+- **地址与凭证**：`GROOT_URL`、`GROOT_API_KEY` 取自工作区 `.groot-dev.yaml`；API Key 需绑定租户
+  并勾选权限点（`chat`/`status`/`detail`/`history`/`session`/`delete`/`all`）。
+- **主要接口**：`POST /chat/completions`（对话、SSE 流式）、`GET /models`、`/sess/*`（会话）、
+  `/chat/*`（状态/详情/停止）、`/audio/*`、`/image/understanding`、`GET /web/health`（健康检查）。
+- **路径不带 `/v1`**；`POST /chat/completions` 与会话/对话类接口必须带 `user`（前者用请求体，
+  后者用请求头）；`/models`、`/audio/*`、`/image/understanding` 不要求 `user`。
+- **返回格式**：非流式是 OpenAI `chat.completion` 对象（扩展字段 `session_id`）；流式是 SSE
+  `chat.completion.chunk`，以 `data: [DONE]` 结束；错误统一为 OpenAI 错误信封
+  `{"error":{"message","type","param","code"}}`。
+- **注意事项**：采样参数不生效（由 Groot 模型配置决定）；同一会话并发返回 409；`session_id`
+  由 Groot 生成、每次以响应里的值为准；客户端取消要调 `/chat/:sid/:cid/stop`；Key 只在服务端，
+  日志脱敏。
 
 应用集成是**应用建立前、设计与架构阶段**的能力：
 
