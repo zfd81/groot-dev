@@ -18,6 +18,7 @@ REFERENCES = [
     "agent-workflow.md",
     "agent-readme-spec.md",
     "mcp-cookbook.md",
+    "app-integration.md",
 ]
 
 FORBIDDEN = [
@@ -141,6 +142,19 @@ EXPECTED_KEYWORDS = {
         "${ENV}",
         "./gd agent deploy",
     ],
+    "app-integration.md": [
+        "GROOT_URL",
+        "GROOT_API_KEY",
+        "./gd env",
+        "/chat/completions",
+        "/models",
+        "session_id",
+        "agent_name",
+        "SSE",
+        "invalid_request_error",
+        "不带 `/v1`",
+        "应用集成",
+    ],
 }
 
 
@@ -240,6 +254,8 @@ SKILL_MD_ROUTING_KEYWORDS = [
     "gd agent",
     "spull",
     "sync-venv",
+    "应用集成",
+    "app-integration.md",
 ]
 
 SKILL_MD_DESCRIPTION_KEYWORDS = [
@@ -250,6 +266,8 @@ SKILL_MD_DESCRIPTION_KEYWORDS = [
     "Superpowers",
     "MCP",
     "同步",
+    "我要使用 Groot",
+    "AI 应用",
 ]
 
 
@@ -315,6 +333,8 @@ def test_readme_install_and_layout():
         "./gd",
         "python3 -m pytest _tests",
         "Superpowers",
+        "应用集成",
+        "我要使用 Groot",
     ]
     missing = [keyword for keyword in required if keyword not in text]
     assert missing == [], f"README.md 缺少: {missing}"

@@ -1,12 +1,13 @@
 ---
 name: groot-dev
-description: 创建、修改、调试、测试、发布、删除 Groot 插件与 Groot Agent（智能体），写或更新使用手册，配置通用 MCP，把插件或 Agent 部署到本地 Groot，或同步 Groot 官方源码时使用。用户说“创建一个 xxx 插件 / 做个 Groot 插件 / 改插件 / 调试插件 / 发布插件 / 删插件 / 创建一个 xxx 智能体 / 做个 Groot Agent / 改 agent / 发布 agent / 删 agent / 测 agent / 同步 Groot 源码”时必须使用本技能，并配合 Superpowers 流程完成设计与实现。
+description: 创建、修改、调试、测试、发布、删除 Groot 插件与 Groot Agent（智能体），写或更新使用手册，配置通用 MCP，把插件或 Agent 部署到本地 Groot，同步 Groot 官方源码，或使用 Groot 开发 AI 应用（接入 Groot 作为 AI 端）时使用。用户说“创建一个 xxx 插件 / 做个 Groot 插件 / 改插件 / 调试插件 / 发布插件 / 删插件 / 创建一个 xxx 智能体 / 做个 Groot Agent / 改 agent / 发布 agent / 删 agent / 测 agent / 同步 Groot 源码”时必须使用本技能；用户说“我要使用 Groot / 用 Groot 做 AI 端 / 用 Groot 开发 AI 应用 / 新建 AI 应用用 Groot”时也必须使用本技能，先按应用集成场景在应用设计与架构阶段引入 Groot，并配合 Superpowers 流程完成设计与实现。
 ---
 
 # Groot 开发（groot-dev）
 
-一句话定位：在**任意目录**配合 Superpowers 完成 Groot **插件**与 Groot **Agent（智能体）**的创建、
-修改、调试、测试、发布、部署、删除、手册维护与官方源码同步。
+一句话定位：在**任意目录**配合 Superpowers 完成 Groot **AI 应用集成**（在应用设计与架构阶段引入
+Groot）、Groot **插件**与 Groot **Agent（智能体）**的创建、修改、调试、测试、发布、部署、删除、
+手册维护与官方源码同步。
 
 本技能是标准 Agent Skill（`SKILL.md` + `scripts/` + `references/` + `templates/`），任何支持
 Agent Skills 的智能体（Claude Code、Codex、Cursor 等）都可以加载；技能目录与工作区路径相互
@@ -47,6 +48,9 @@ Agent Skills 的智能体（Claude Code、Codex、Cursor 等）都可以加载�
 
 按任务读取本技能目录 `references/`（详细规则与清单在各自文档中）：
 
+- 应用集成（用 Groot 开发 AI 应用、接入 Groot 作为 AI 端）：`app-integration.md`（Groot 对外
+  接口清单、认证与凭证、请求/响应/SSE 格式、错误信封、注意事项、架构设计检查清单；应用建立前
+  的设计与架构阶段读）
 - 通用（配置字段、扁平 YAML 解析、两种占位符、环境变量、目录规则、测试环境、源码缓存）：
   `config.md`
 - 插件任务：`plugin-contract.md`（目录/入口/请求响应/并发流式/日志/一致性，写代码与评审前必读）、
@@ -92,6 +96,24 @@ Superpowers 时**提示用户在所用 agent 中安装（Claude Code 可装
 删改规则、提示词、资产、文件或无关内容。
 
 ## 主要场景
+
+### 应用集成（用 Groot 开发 AI 应用）
+
+先判断用户在做什么：要**新建或设计一个 AI 应用**、说“我要使用 Groot / 用 Groot 做 AI 端 /
+用 Groot 开发 AI 应用”时，走应用集成；要创建/修改/发布 Groot 插件或 Agent 时，走下面的插件/
+Agent 场景（两者的流程不受应用集成影响）。
+
+应用集成是**应用建立前、设计与架构阶段**的能力：
+
+1. 先读 `references/app-integration.md`，再用 `brainstorming` 把 Groot 作为应用的 AI 端纳入
+   设计与架构：明确应用后端直接通过 HTTP API 调用 Groot（`GROOT_URL` / `GROOT_API_KEY` 取自
+   工作区 `.groot-dev.yaml`，前端不持有 API Key），并在设计文档里写清接口选择、流式、会话 ID
+   持久化、错误映射与降级、健康检查、是否指定 `agent_name` 等（按文档的架构设计检查清单逐条
+   确认）。
+2. 本阶段**不创建 Agent 或插件**；应用架构确定后，如果应用需要专属 Groot Agent 或插件，再按
+   下面的 Agent / 插件场景开发，并把 Agent 名、插件路径与权限写进应用配置。
+3. 接口细节有疑问时以源码只读缓存与当前 Groot 版本为准（见 `references/app-integration.md`
+   第 8 节）。
 
 ### 插件
 

@@ -7,6 +7,8 @@ Agent Skills（`SKILL.md` + `scripts/` + `references/` + `templates/` 目录约�
 
 安装后即可在**任意目录**用自然语言与 AI 对话，配合 Superpowers 完成：
 
+- **应用集成**：用 Groot 开发 AI 应用——在应用建立前的设计与架构阶段引入 Groot（对外接口、
+  认证、返回格式、SSE、错误信封、注意事项与架构检查清单）；
 - **Groot 插件**：创建、修改、调试、测试、发布、删除；
 - **Groot Agent（智能体）**：创建、修改、添加通用 MCP、校验、部署、冒烟、删除，以及维护使用手册；
 - **公共**：初始化工作区、同步 Groot 官方源码、维护工作区规则。
@@ -108,15 +110,27 @@ npx skills remove groot-dev                # 或直接删除技能目录 / 软�
 
 ## 首次使用与典型对话
 
-在任意目录（新建空目录或已有工程目录）对 AI 说。**创建插件与创建 Agent 是两类独立任务**：
-需求里说清是“插件”还是“Agent（智能体）”，技能会进入对应流程（`./gd plugin ...` 或
-`./gd agent ...`）。
+在任意目录（新建空目录或已有工程目录）对 AI 说。**应用集成、创建插件与创建 Agent 是不同任务**：
+需求里说清是“用 Groot 开发 AI 应用”、“插件”还是“Agent（智能体）”，技能会进入对应流程
+（应用集成读 `references/app-integration.md` 做设计与架构引入，不创建资产；插件与 Agent 走
+`./gd plugin ...` / `./gd agent ...`）。
 
-**场景一：创建 Groot 插件**
+**场景一：用 Groot 开发 AI 应用（应用集成）**
+
+> 我要使用 Groot
+>
+> 新建一个 AI 应用，用 Groot 做 AI 端，功能是……
+
+应用集成是**建立应用前、设计与架构阶段**使用的能力：AI 会读 `references/app-integration.md`，
+把 Groot 的对外接口（`/chat/completions`、`/models`、会话 `/sess/*`、流式 SSE、错误信封等）、
+认证（`GROOT_URL`/`GROOT_API_KEY` 取自 `.groot-dev.yaml`）、注意事项写进应用设计与架构，默认“应用后端直接通过 HTTP API 调用 Groot、前端不持有 API Key”。应用架构确定后如需专属 Groot
+Agent/插件，再进入下面的创建 Agent / 创建插件流程。
+
+**场景二：创建 Groot 插件**
 
 > 我要创建一个 Groot 插件，叫 my-search，作用是……
 
-**场景二：创建 Groot Agent（智能体）**
+**场景三：创建 Groot Agent（智能体）**
 
 > 我要创建一个叫 my-agent 的 Groot Agent（智能体），作用是……
 
@@ -133,7 +147,15 @@ npx skills remove groot-dev                # 或直接删除技能目录 / 软�
 需要重启 Groot 时会提醒你。其他变量不预置、没有固定清单：资产里用到什么 `__VAR__` 占位符，
 就在 `.groot-dev.yaml` 追加同名变量。
 
-常见说法示例（按插件与 Agent 分开列出）：
+常见说法示例（按应用集成、插件与 Agent 分开列出）：
+
+**应用集成（用 Groot 开发 AI 应用，建立应用前使用）**
+
+| 你想做的事 | 可以直接说 |
+|---|---|
+| 用 Groot 做应用 AI 端 | “我要使用 Groot” / “新建一个 AI 应用，用 Groot 做 AI 端” |
+| 在架构里接入 Groot | “设计这个应用的架构，AI 端用 Groot” |
+| 设计阶段核对接口 | “用 Groot 调对话和流式，接口怎么接、返回什么格式” |
 
 **公共（工作区与源码）**
 
@@ -450,6 +472,7 @@ Agent 资产。`.groot-dev.yaml` 已被 `.gitignore` 忽略，只填本机，不
 skills/groot-dev/
 ├── SKILL.md                       # 技能入口：工作区定位/初始化、Superpowers 流程、主要场景、命令与硬性约束摘要
 ├── references/
+│   ├── app-integration.md         # 应用集成：Groot 对外接口、认证、格式、SSE、错误信封、架构检查清单
 │   ├── config.md                  # 统一配置、扁平 YAML、占位符、环境变量、目录规则、测试环境、源码缓存
 │   ├── plugin-contract.md         # 插件目录/入口/请求响应/并发流式/日志/一致性
 │   ├── plugin-workflow.md         # 插件开发调试、装依赖、权限超时、测试、排错、发布前清单
@@ -508,8 +531,8 @@ groot-dev/
 
 ## 范围边界
 
-- 同时覆盖 Groot 插件与 Groot Agent（智能体）开发，一个工作区、一个入口命令 `./gd`、一份配置
-  `.groot-dev.yaml`。
+- 同时覆盖 Groot 应用集成（用 Groot 开发 AI 应用，应用建立前设计架构阶段使用）、Groot 插件与
+  Groot Agent（智能体）开发，一个工作区、一个入口命令 `./gd`、一份配置 `.groot-dev.yaml`。
 - 是标准 Agent Skill，不绑定特定智能体或具体工程；技能目录不包含任何具体工程的插件/Agent
   资产、真实密钥或机器绝对路径，示例只用 `<agent>`、`<插件名>`、`demo-agent` 等通用占位。
 - MCP 采用 Groot 通用配置（`agents/<agent>/mcp/<name>.json`，`stdio`/`sse`/`streamable_http`），
