@@ -196,7 +196,7 @@ OpenAI 兼容的请求体，Groot 扩展字段：
 | `session_id` | 续聊会话 ID（Groot 生成）；不存在或不属于当前调用者时静默新建会话 |
 | `no_history` | 只关闭上下文读取：本轮仍归入传入的 `session_id`、轮次照常累加并落库；无状态调用不要传 `session_id` |
 | `agent_name` | 指定 Groot Agent；不传用默认 Agent；不存在返回 400 `unknown_agent` |
-| `user` | API Key 调用时**必填**；请求体 `user`，未传时回落到请求头 `user`；格式 `[A-Za-z0-9_-]`，长度 1..64；用于会话归属隔离，不同用户不共用会话。缺失或非法返回 400 `invalid_request`（`param: "user"`） |
+| `user` | API Key 调用时**必填**；请求体 `user`，未传时回落到请求头 `user`；归属隔离用，不同用户不要共用；格式与 400 规则见本节开头的「`user` 的必填范围」 |
 
 请求内容约束：
 
@@ -276,10 +276,10 @@ data: [DONE]
 ### 4.5 会话与对话接口
 
 **共同前置**：本节接口（API Key 调用）都必须带 `Authorization: Bearer <GROOT_API_KEY>` 与请求头
-`user`（不是请求体，`[A-Za-z0-9_-]`，长度 1..64）；`user` 缺失或非法返回 400 `invalid_request`
-（`param: "user"`）；API Key 未绑定租户返回 403 `tenant_not_bound`。归属按“API Key 租户 + `user`”
-判定，同一用户的所有请求用同一个 `user`。除 `/chat/status/:sid` 外，他租户/他用户的会话与不
-存在的会话统一返回 404 `session_not_found`，不区分两者。
+`user`（不是请求体；格式见第 4 节开头；`GET /sess/search` 空 `q` 除外）；`user` 缺失或非法返回
+400 `invalid_request`（`param: "user"`）；API Key 未绑定租户返回 403 `tenant_not_bound`。归属按
+“API Key 租户 + `user`”判定，同一用户的所有请求用同一个 `user`。除 `/chat/status/:sid` 外，他
+租户/他用户的会话与不存在的会话统一返回 404 `session_not_found`，不区分两者。
 
 | 接口 | 作用与要点 |
 |---|---|
@@ -426,9 +426,9 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 - **客户端取消**：前端断开/点“停止”时，后端应中止对 Groot 的请求并调用
   `POST /chat/:sid/:cid/stop`（`cid` 取自 SSE chunk 的 `id`，`sid` 取自 `session_id`，请求头
   `user`），停止后把已生成内容落库并标记为 cancelled。
-- **错误与半截流**：SSE 的 `{"error":{...}}` 是终态错误事件（`type` 为 `api_error`，`code` 为
-  终止类错误码，见 4.4）；之后是 `[DONE]`。后端应保留已收到内容、把本轮标记失败并向前端下发
-  错误事件，不要伪装成正常完成。HTTP 4xx/5xx 阶段（尚未开始流式）按 JSON 错误信封处理。
+- **错误与半截流**：SSE 的 `{"error":{...}}` 是终态错误事件（见 4.4）；后端保留已收到内容、
+  标记本轮失败并向前端下发错误事件，不要伪装成正常完成。尚未开始流式时的 HTTP 4xx/5xx 按
+  JSON 错误信封处理。
 - **超时**：流式场景设置空闲超时（长时间无 chunk）而不是总时长超时；超时后中止并调用 `stop`。
 - **usage**：`stream_options.include_usage=true` 可在最后一个 usage chunk 拿到 token 用量，用于
   应用侧计量/限流核算。
@@ -470,22 +470,21 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 应用集成实现完成后逐项核对：
 
 - [ ] 应用后端通过 `GROOT_URL` + `GROOT_API_KEY` 调用，前端不持有 Key，路径不带 `/v1`。
-- [ ] 非流式对话成功，能拿到 `session_id`、`choices[0].message.content`、`usage`。
-- [ ] 流式对话逐块收到内容，正确处理 `data: [DONE]`、usage chunk 与错误事件。
-- [ ] 续聊：回传 `session_id` 能继续同一会话，并用响应里的 `session_id` 更新本地映射。
-- [ ] 指定 `agent_name` 可用；不存在的 Agent 返回 400 `unknown_agent` 并被正确映射。
-- [ ] 缺少 `user` 返回 400 `invalid_request`：应用始终传对（请求体 `user` / 请求头 `user`）。
+- [ ] 对话：非流式拿到 `session_id`、`choices[0].message.content`、`usage`；流式逐块收到内容，
+      正确处理 `data: [DONE]`、usage chunk 与错误事件；续聊用响应里的 `session_id` 更新本地映射。
+- [ ] 指定 `agent_name` 可用，不存在的 Agent 返回 400 `unknown_agent` 并被正确映射；缺少 `user`
+      返回 400 `invalid_request`（请求体 `user` / 请求头 `user` 都传对）。
 - [ ] 会话接口：`GET /sess/history`、`GET /sess/:sid`、`PATCH /sess/:sid`、`GET /sess/search`、
-      `DELETE /sess/:sid` 可用；他人/不存在会话返回 404（状态查询返回 idle）。
-- [ ] 对话接口：`GET /chat/status/:sid`、`GET /chat/:sid`、`GET /chat/:sid/:cid`、
-      `GET /chat/:sid/:cid/executions` 可用。
-- [ ] 停止生成：客户端取消/停止按钮触发 `POST /chat/:sid/:cid/stop`，本轮标记 cancelled 并保留
-      已生成内容。
-- [ ] 同会话并发请求收到 409 `chat_limit_exceeded` 时应用有串行化/提示策略。
-- [ ] 错误信封映射：401/403/400/404/409/413/429/5xx 都有对应业务提示与降级。
+      `DELETE /sess/:sid` 可用；对话接口：`GET /chat/status/:sid`、`GET /chat/:sid`、
+      `GET /chat/:sid/:cid`、`GET /chat/:sid/:cid/executions` 可用。他人/不存在会话返回 404
+      （状态查询返回 idle）。
+- [ ] 停止生成：客户端取消/停止触发 `POST /chat/:sid/:cid/stop`，本轮标记 cancelled 并保留已生成
+      内容。
+- [ ] 同会话并发 409 `chat_limit_exceeded` 有串行化/提示策略；错误信封映射（401/403/400/404/409/
+      413/429/5xx）都有对应业务提示与降级。
 - [ ] 健康检查：启动自检 `/web/health`（及 `/models`），Groot 不可用时应用有明确表现。
-- [ ] 多模态（如使用）：图片/文件/音频片段格式正确；`/audio/transcriptions`、
-      `/audio/speech`、`/image/understanding` 可用；附件大小/类型超限被正确处理。
+- [ ] 多模态（如使用）：图片/文件/音频片段格式正确；`/audio/transcriptions`、`/audio/speech`、
+      `/image/understanding` 可用；附件大小/类型超限被正确处理。
 - [ ] 安全：Key 不在前端/仓库/日志；日志不含完整敏感内容；按环境区分 `GROOT_URL`/Key。
 - [ ] 测试：假 Groot 单元测试覆盖上述关键路径，真实 Groot 联调通过。
 
@@ -508,11 +507,9 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 | 429 `rate_limit_exceeded` | 触发限流 | 退避重试，检查 Key 维度与并发量 |
 | 502 `upstream_error` | 上游模型不可用/报错 | 稍后重试或降级，核对 Groot 模型配置 |
 | 流式无任何数据或中断 | 网关缓冲/超时、未用流式解析、请求未设 `stream: true` | 关闭代理缓冲、设空闲超时、按 `data:` 行解析 |
-| SSE 解析报错 | 把 `data: [DONE]` 或空行当 JSON | 跳过 `[DONE]` 与注释行，只解析以 `data: ` 开头的 JSON |
 | 流式里出现 `{"error":{...}}` | 运行期执行失败（`execution_error`/`llm_unavailable` 等） | 按错误事件结束本轮并保留已收到内容 |
 | 续聊变成新会话 / 上下文丢失 | 回传的 `session_id` 不属于当前 `user` 或已删除；Groot 静默新建 | 每次用响应里的 `session_id` 覆盖本地值；同一会话用同一 `user` |
 | 历史里看不到刚失败/取消的一轮 | `/sess/:sid` 的 `history.messages` 与 `/chat/:sid` 只返回已完成顶层轮次 | 用 `GET /chat/:sid/:cid` 按 `chat_id` 查具体记录 |
-| 传了采样参数不生效 | Groot 忽略 `temperature`/`top_p`/`max_tokens` 等 | 在 Groot 模型配置里设置 |
 | `/models` 或对话 401 但 Web 能看 | Web 用 Cookie（`GROOT_SESSION`），应用要用 API Key | 用 `GROOT_API_KEY`，不要混用 Web Cookie |
 
 ## 10. 与 Agent/插件开发的衔接

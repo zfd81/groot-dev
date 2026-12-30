@@ -168,7 +168,6 @@ EXPECTED_KEYWORDS = {
         "流式端到端",
         "验收清单",
         "排错速查",
-        "OpenAI SDK",
         "curl 示例",
         "## 1. 定位、职责边界与架构原则",
         "## 2. 架构设计与能力选型",
@@ -185,8 +184,6 @@ EXPECTED_KEYWORDS = {
         "API Key 权限点",
         "设置 → API Keys",
         "删除并重建",
-        "无需重启",
-        "流式没有",
         "`user` 是 OpenAI 标准字段",
         "./gd plugin spull",
         "README.md",
@@ -211,15 +208,26 @@ def test_references_complete_and_have_headings():
     assert "apis" not in agent_contract
 
 
-def test_app_integration_doc_has_no_known_wrong_statements():
-    """防止评审修正过的三类事实错误回流。"""
-    text = (REFERENCES_DIR / "app-integration.md").read_text(encoding="utf-8")
-    for wrong in (
+def test_app_integration_docs_have_no_known_wrong_statements():
+    """防止评审修正过的事实错误在文档/SKILL.md/README 中回流。"""
+    docs = [
+        REFERENCES_DIR / "app-integration.md",
+        SKILL_DIR / "SKILL.md",
+        REPO_ROOT / "README.md",
+    ]
+    wrong_phrases = (
         "修改权限后重启 Groot 生效",
         '没有 `error` 事件且 `finish_reason: "error"` 时按取消处理',
         "`user`、`session_id`、`agent_name`、`no_history` 不在",
-    ):
-        assert wrong not in text, f"app-integration.md 仍含错误表述: {wrong}"
+        "扩展字段（`user`/`session_id`/`agent_name`）通过附加字段传",
+    )
+    for path in docs:
+        text = path.read_text(encoding="utf-8")
+        for wrong in wrong_phrases:
+            assert wrong not in text, f"{path.name} 仍含错误表述: {wrong}"
+        assert re.search(r"扩展字段（[^）]*`user`", text) is None, (
+            f"{path.name} 仍把 user 归入扩展字段"
+        )
 
 
 def test_app_integration_doc_finish_reason_semantics():
@@ -227,7 +235,20 @@ def test_app_integration_doc_finish_reason_semantics():
     text = (REFERENCES_DIR / "app-integration.md").read_text(encoding="utf-8")
     assert "一次对话可出现多次" in text
     assert "只有 `data: [DONE]` 才表示本轮流结束" in text
+    assert '流式没有 `finish_reason: "error"`' in text
     assert "按流中断/不完整处理" not in text
+
+
+def test_app_integration_doc_api_key_permission_semantics():
+    text = (REFERENCES_DIR / "app-integration.md").read_text(encoding="utf-8")
+    assert "创建后不可修改" in text
+    assert "删除并重建" in text
+    assert "无需重启 Groot" in text
+
+
+def test_app_integration_doc_search_empty_q_exception():
+    text = (REFERENCES_DIR / "app-integration.md").read_text(encoding="utf-8")
+    assert "`GET /sess/search` 空 `q` 除外" in text
 
 
 def test_skill_files_free_of_forbidden_tokens_and_machine_paths():
