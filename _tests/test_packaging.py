@@ -160,13 +160,6 @@ EXPECTED_KEYWORDS = {
         "/chat/:sid/:cid/stop",
         "请求头 `user`",
         "data: [DONE]",
-        "data:<mime>;base64,<payload>",
-        "GET /sess/history?limit=20&offset=0",
-        "PATCH /sess/:sid",
-        "GET /sess/search",
-        "/chat/:sid/:cid/executions",
-        "matched_field",
-        "curl -sN",
         "职责边界",
         "能力选型",
         "Groot 集成设计",
@@ -190,12 +183,13 @@ EXPECTED_KEYWORDS = {
         "## 11. 版本核对",
         "## 12. curl 示例",
         "API Key 权限点",
-        "不要求 `user`",
-        "仅包含已完成",
-        "取消",
-        "回落 20",
-        "≤64 字符",
-        "YYYYMMDDHHMMSSmmm",
+        "设置 → API Keys",
+        "删除并重建",
+        "无需重启",
+        "流式没有",
+        "`user` 是 OpenAI 标准字段",
+        "./gd plugin spull",
+        "README.md",
     ],
 }
 
@@ -215,6 +209,17 @@ def test_references_complete_and_have_headings():
     # agent-contract.md 不再包含旧的 API 定义小节
     agent_contract = (REFERENCES_DIR / "agent-contract.md").read_text(encoding="utf-8")
     assert "apis" not in agent_contract
+
+
+def test_app_integration_doc_has_no_known_wrong_statements():
+    """防止评审修正过的三类事实错误回流。"""
+    text = (REFERENCES_DIR / "app-integration.md").read_text(encoding="utf-8")
+    for wrong in (
+        "修改权限后重启 Groot 生效",
+        '没有 `error` 事件且 `finish_reason: "error"` 时按取消处理',
+        "`user`、`session_id`、`agent_name`、`no_history` 不在",
+    ):
+        assert wrong not in text, f"app-integration.md 仍含错误表述: {wrong}"
 
 
 def test_skill_files_free_of_forbidden_tokens_and_machine_paths():

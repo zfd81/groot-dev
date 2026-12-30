@@ -4,11 +4,17 @@
 Groot 做 AI 端 / 接入 Groot”时，在**应用建立前、设计与架构阶段**读本文件，把 Groot 作为应用的
 AI 端纳入方案，并指导后续实现、联调、测试与验收。
 
+本文件只保留设计与集成必需的核心知识（是什么、接口有哪些、返回格式、注意事项、设计检查
+清单）。**字段级细节（完整请求/响应字段、约束与示例）以 Groot 源码只读缓存中的官方
+`README.md` 与 `internal/api/` 实现为准**；缓存路径见 `config.md` 的 `GROOT_SOURCE_CACHE_DIR`，
+缓存不存在或过旧时在工作区根运行 `./gd plugin spull`。
+
 应用集成不是插件/Agent 开发：本阶段不创建 Agent 或插件；应用架构确定后若需要专属 Agent/插件，
 再按 `SKILL.md` 的 Agent/插件场景开发，并把 Agent 名、插件路径与权限写回应用配置（见第 10 节）。
 
-阅读顺序建议：设计与架构阶段读第 1–3、5–8、10 节并完成第 2.2 节的「Groot 集成设计」；实现阶段
-读第 4 节与第 12 节；测试验收与排错读第 9 节；有疑问按第 11 节核对版本。
+阅读顺序建议：设计与架构阶段读第 1–8、10 节（重点是第 2 节能力选型与检查清单、第 4 节接口与
+返回格式）并完成第 2.2 节的「Groot 集成设计」；实现阶段读第 4、7、12 节；测试验收与排错读
+第 9 节；有疑问按第 11 节核对版本。
 
 ## 1. 定位、职责边界与架构原则
 
@@ -82,20 +88,9 @@ Groot 服务；合规要求数据完全不离开本地而 Groot 部署在不可�
 
 ### 2.2 设计文档必写的「Groot 集成设计」小节
 
-应用设计与架构阶段，设计文档（`docs/superpowers/specs/`）里必须有一节「Groot 集成设计」，逐条
-写结论：
-
-1. Groot 承担哪些 AI 能力、应用承担哪些业务（第 1 节职责边界）。
-2. 推荐架构图与调用层位置（前端 → 应用后端 → Groot），`GROOT_API_KEY` 保管方式，前端不持有。
-3. 配置项：`GROOT_URL`、`GROOT_API_KEY`、默认模型/Agent、超时、重试、流式开关在各环境如何取值。
-4. 接口选型：对话/流式/多模态/有状态或无状态分别用哪些接口，是否需要 `agent_name` 或 system 消息
-   （按 2.1 决策表）。
-5. 会话策略：`session_id` 存哪、何时新建/续聊/删除/重命名，应用用户与 Groot `user` 的映射规则。
-6. 流式方案：后端如何转发 Groot SSE 给前端，客户端取消如何触发停止生成。
-7. 错误映射与降级：错误信封如何映射成业务错误，Groot 不可用/超时/429 时应用的表现。
-8. 安全与合规：Key 管理、日志脱敏、历史与附件数据的保留/删除策略。
-9. 测试与验收：如何测（假 Groot / 契约测试 / 真实联调）与第 9.2 节验收清单。
-10. 是否需要专属 Groot Agent/插件及其配置（架构确定后再进入 Agent/插件流程）。
+应用设计与架构阶段，设计文档（`docs/superpowers/specs/`）里必须有一节「Groot 集成设计」，按
+2.3 的架构设计检查清单逐条给出结论，包含推荐架构图（第 1 节）、接口选型（2.1）、配置项清单
+（第 3 节）与测试验收方式（第 9 节）。
 
 ### 2.3 架构设计检查清单
 
@@ -140,7 +135,7 @@ Groot 服务；合规要求数据完全不离开本地而 Groot 部署在不可�
 | 流式开关 | 前端是否使用 SSE | 默认开启；不支持流式时退化为非流式 |
 | `user` 映射 | 应用登录用户 → Groot `user` | 稳定、唯一、只含 `[A-Za-z0-9_-]`，长度 1..64 |
 
-**API Key 权限点**：在 Groot Web 界面「设置 → API Key」创建 Key 时需绑定租户并勾选权限点
+**API Key 权限点**：在 Groot Web 界面「设置 → API Keys」创建 Key 时需绑定租户并勾选权限点
 （`chat`/`status`/`detail`/`history`/`session`/`delete`/`all`），API Key 调用会按路径校验权限，缺
 权限返回 403 `insufficient_permissions`。各接口所需权限：
 
@@ -154,8 +149,10 @@ Groot 服务；合规要求数据完全不离开本地而 Groot 部署在不可�
 | `delete` | `DELETE /sess/:sid` |
 | `all` | 全部接口 |
 
-集成阶段可先给 `all`，上线按最小权限组合（例如只用对话+会话就给 `chat`+`session`+`history`+
-`detail`+`status`，需要删除再加 `delete`）；修改权限后重启 Groot 生效。
+权限点**创建后不可修改**（Web UI 不可编辑，也没有更新接口），需要调整时**删除并重建 Key**；
+权限校验每次请求按库中 Key 实时进行，**无需重启 Groot**，删除后立即失效。集成阶段可先用
+`all` 校验连通性，上线前按最小权限组合新建 Key 并切换（例如只用对话+会话就给
+`chat`+`session`+`history`+`detail`+`status`，需要删除再加 `delete`）。
 
 **多环境与密钥管理**：
 
@@ -175,6 +172,9 @@ Groot 服务；合规要求数据完全不离开本地而 Groot 部署在不可�
 用请求体 `user`（未传时回落到请求头 `user`）；会话与对话类接口用请求头 `user`。缺失或非法返回
 400 `invalid_request`（`param: "user"`）。
 
+本节是接口清单与返回格式摘要；完整字段、约束与示例以源码缓存中的官方 `README.md` 与
+`internal/api/handler/` 实现为准。
+
 ### 4.1 模型列表
 
 `GET /models`，OpenAI 列表格式，只列已启用模型：
@@ -189,27 +189,28 @@ OpenAI 兼容的请求体，Groot 扩展字段：
 
 | 字段 | 说明 |
 |---|---|
-| `messages` | 必需；`system`/`user`/`assistant`，最后一条必须是 `user`；仅 `user` 的 `content` 支持内容片段数组（见下方“多模态片段”） |
+| `messages` | 必需；`system`/`user`/`assistant`，最后一条必须是 `user`；仅 `user` 的 `content` 支持内容片段数组（见下方约束） |
 | `model` | 可选；解析优先级：请求 `model` > Agent 的 `agent.md` 配置的模型 > 系统默认模型 |
 | `stream` | 是否流式返回 |
-| `stream_options` | `{"include_usage": true}` 时流式末尾下发 usage chunk |
+| `stream_options` | `{"include_usage": true}` 时流式末尾下发 usage chunk（仅 `stream=true` 生效） |
 | `session_id` | 续聊会话 ID（Groot 生成）；不存在或不属于当前调用者时静默新建会话 |
 | `no_history` | 只关闭上下文读取：本轮仍归入传入的 `session_id`、轮次照常累加并落库；无状态调用不要传 `session_id` |
 | `agent_name` | 指定 Groot Agent；不传用默认 Agent；不存在返回 400 `unknown_agent` |
 | `user` | API Key 调用时**必填**；请求体 `user`，未传时回落到请求头 `user`；格式 `[A-Za-z0-9_-]`，长度 1..64；用于会话归属隔离，不同用户不共用会话。缺失或非法返回 400 `invalid_request`（`param: "user"`） |
 
-多模态片段（仅 `user` 消息的 `content` 数组）：`{"type":"text","text":"..."}`；
-`{"type":"image_url","image_url":{"url":"..."}}`；`{"type":"input_audio","input_audio":{"data":"...","format":"wav|mp3"}}`；
-`{"type":"file","file":{"filename":"...","file_data":"..."}}`。约束：`image_url.url` 与
-`file.file_data` 必须是 data URL `data:<mime>;base64,<payload>`（传 http(s) URL 返回 400）；
-`file` 只接受文本类 MIME（否则 400 `unsupported_file_type`）；`input_audio.format` 仅支持
-`wav`/`mp3`；其他片段类型（含 `video_url`）返回 400 `unsupported_type`；非末条 `user` 消息的
-片段数组只取文本进入历史，图片/音频只对最后一条 `user` 生效。
+请求内容约束：
 
-采样参数（`temperature`、`top_p`、`max_tokens`、`stop`、`seed`、`presence_penalty`、
-`frequency_penalty`、`response_format`、`logprobs` 等）接受但被忽略：采样由 Groot 模型配置决定。
-`n` 只接受缺省或 `1`（单候选）。`tools` 非空自定义工具列表不生效；`tools: []`（空数组）或
-`tool_choice: "none"` 会关闭本轮 Groot 侧工具（MCP 工具、`call_agent`、Skill 中间件）。
+- 仅 `user` 的 `content` 支持内容片段数组：文本 `text`、图片 `image_url.url`、音频
+  `input_audio`（`wav`/`mp3`）、文件 `file`（文本类 MIME）；图片与文件必须用 data URL
+  `data:<mime>;base64,<payload>`（传 http(s) URL 返回 400）；`video_url` 等其它片段返回 400
+  `unsupported_type`；非末条 `user` 消息的片段数组只取文本进入历史。
+- 采样参数（`temperature`、`top_p`、`max_tokens`、`stop`、`seed`、`presence_penalty`、
+  `frequency_penalty`、`response_format`、`logprobs` 等）接受但被忽略：采样由 Groot 模型配置
+  决定。`n` 只接受缺省或 `1`（单候选）。
+- `tools` 非空自定义工具列表不生效；`tools: []`（空数组）或 `tool_choice: "none"` 会关闭本轮
+  Groot 侧工具（MCP 工具、`call_agent`、Skill 中间件）。
+- 字段级校验（消息内容形状、附件数量/大小/类型等）以 `internal/api/handler/chat_req.go` 与
+  官方 `README.md` 为准。
 
 请求示例：
 
@@ -238,8 +239,7 @@ OpenAI `chat.completion` 对象，扩展字段 `session_id`：
 ```
 
 `choices[0].finish_reason` 为 `stop`/`error` 等；`reasoning_content` 为可选字段（推理模型，无值时
-字段省略，不是 `null`）。
-执行失败或被取消时 HTTP 仍为 200，`finish_reason` 为 `"error"`：失败时
+字段省略，不是 `null`）。执行失败或被取消时 HTTP 仍为 200，`finish_reason` 为 `"error"`：失败时
 `choices[0].message.error`（`{message, code}`）有值，`content` 可能为空或固定提示文案；**取消**
 （客户端断开/调用 stop）时 `message.error` 可能缺省（仅 `finish_reason: "error"`）。应用要按
 `finish_reason` 判定失败，再结合自身取消状态区分取消与失败。
@@ -250,13 +250,15 @@ OpenAI `chat.completion` 对象，扩展字段 `session_id`：
 不要直接解析）；chunk 为 `chat.completion.chunk` 外层结构（`id`/`object`/`created`/`model`/
 扩展字段 `session_id`/`choices[].delta`/`choices[].finish_reason`/`usage`）。
 `stream_options.include_usage=true` 时末尾额外一个 usage chunk。运行期错误以终态错误事件下发：
-`data: {"error":{"message":...,"type":"api_error","param":null,"code":"..."}}`，其后紧跟
-`data: [DONE]`；此时 `error.code` 取终止类错误码（如 `execution_error`、`llm_unavailable`、
-`context_length_exceeded`、`max_iterations_exceeded`、`agent_unavailable` 等，不是 HTTP 错误码），
-错误事件之后可能先出现 usage chunk（`include_usage=true` 且已消耗 token）再出现 `data: [DONE]`，
-不要假设错误事件下一行必是 `[DONE]`。**取消**（客户端断开/stop）不写错误事件，直接以可选 usage
-chunk 与 `data: [DONE]` 结束。调用方按 `error` 字段结束本轮并保留已收到内容，不要把它当正文拼进
-结果；没有 `error` 事件且 `finish_reason: "error"` 时按取消处理。
+`data: {"error":{"message":...,"type":"api_error","param":null,"code":"..."}}`，错误事件之后可能
+先出现 usage chunk 再出现 `data: [DONE]`；`error.code` 是终止类错误码（如 `execution_error`、
+`llm_unavailable`、`context_length_exceeded`、`max_iterations_exceeded`、`agent_unavailable`
+等，不是 HTTP 错误码）。应用按 `error` 字段结束本轮并保留已收到内容，不要把它当正文拼接。
+
+**取消**（客户端断开/stop）不写错误事件：**流式没有 `finish_reason: "error"`**（该值只用于
+4.3 非流式响应），取消时以可选的 usage chunk 与 `data: [DONE]` 结束。调用方结合本地取消状态
+判断：本地发起过 stop/断开则按取消处理；否则若既没有 `error` 事件、也没有正常终态
+`finish_reason`（如 `stop`/`length`）就收到 `[DONE]`，按流中断/不完整处理，不要当作成功完成。
 
 ```text
 data: {"id":"...","object":"chat.completion.chunk","created":1700000000,"model":"model-name","session_id":"sid-xxx","choices":[{"index":0,"delta":{"role":"assistant","content":"你"},"finish_reason":null}],"usage":null}
@@ -264,121 +266,48 @@ data: {"id":"...","object":"chat.completion.chunk",...,"choices":[{"index":0,"de
 data: [DONE]
 ```
 
-`session_id` 由 Groot 生成并随响应对象、SSE chunk 返回（`session_id` 为项目扩展字段），应用要
-自己持久化，并在后续请求中回传以续聊。服务端主动发起对话前校验失败时，可能直接返回非流式 JSON
-错误（HTTP 4xx 错误信封），应用要先看 `Content-Type` 再决定按 JSON 还是 SSE 解析。
+`session_id` 由 Groot 生成并随响应对象、SSE chunk 返回，应用要自己持久化，并在后续请求中回传
+以续聊。服务端在开始流式前校验失败时，可能直接返回非流式 JSON 错误（HTTP 4xx 错误信封），
+应用要先看 `Content-Type` 再决定按 JSON 还是 SSE 解析。
 
 ### 4.5 会话与对话接口
 
 **共同前置**：本节接口（API Key 调用）都必须带 `Authorization: Bearer <GROOT_API_KEY>` 与请求头
 `user`（不是请求体，`[A-Za-z0-9_-]`，长度 1..64）；`user` 缺失或非法返回 400 `invalid_request`
 （`param: "user"`）；API Key 未绑定租户返回 403 `tenant_not_bound`。归属按“API Key 租户 + `user`”
-判定，同一用户的所有请求用同一个 `user`。除 `/chat/status/:sid` 外，他租户/他用户的会话与不存在
-的会话统一返回 404 `session_not_found`，不区分两者。
+判定，同一用户的所有请求用同一个 `user`。除 `/chat/status/:sid` 外，他租户/他用户的会话与不
+存在的会话统一返回 404 `session_not_found`，不区分两者。
 
-**会话接口**
+| 接口 | 作用与要点 |
+|---|---|
+| `GET /sess/history?limit=20&offset=0` | 会话列表（按最后活跃倒序）；`limit` 有效 1..100（越界/非法回落 20），`offset` ≥0（非法回落 0） |
+| `GET /sess/:sid` | 会话信息与历史；`history.messages` 仅含已完成的主 Agent 顶层轮次（失败/取消轮次不在其中，用 `GET /chat/:sid/:cid` 查） |
+| `PATCH /sess/:sid` | 重命名会话，请求体 `{"title": "新标题"}`（去首尾空白后 1..100 字符） |
+| `DELETE /sess/:sid` | 删除会话；本机有活跃对话会先取消并等待约 10 秒，超时 409 `chat_still_running` |
+| `GET /sess/search?q=<关键词>&limit=20` | 在已完成主 Agent 轮次的 instruction/result 中模糊搜索；`q` 为空直接返回空结果（不校验 user 与归属）；`limit` 1..50，超过 50 或非法回落 20 |
+| `GET /chat/status/:sid` | 查询会话是否有活跃对话；空闲时 HTTP 200 `idle`；会话不存在/非本人也返回 200 `idle`（不返回 404） |
+| `GET /chat/:sid` | 最近一次已完成顶层对话详情，无记录时 `chat` 为 `null` |
+| `GET /chat/:sid/:cid` | 指定一次对话记录（`cid` 即响应/SSE chunk 的 `id`）；不存在返回 404 `task_not_found` |
+| `GET /chat/:sid/:cid/executions` | 一次顶层请求的整棵委派树及 token 合计；`cid` 必须是顶层记录，子记录返回 404 `task_not_found` |
+| `POST /chat/:sid/:cid/stop` | 中止正在生成的对话（无请求体）；本地命中 200，已广播集群 202，未在执行 409 `chat_still_running`（该 409 表示“未在执行”，应视为本轮已结束，不要重试；与删除会话时“仍在执行”语义相反） |
 
-1. `GET /sess/history?limit=20&offset=0`：会话列表，按最后活跃倒序。`limit` 默认 20（有效范围
-   1..100，越界或非法回落 20）；`offset` 默认 0（负数或非法回落 0）。
-
-   ```json
-   {"status": "success", "total": 42, "limit": 20, "offset": 0,
-    "sessions": [{"session_id": "sid-xxx", "title": "会话标题", "created_at": "2026-01-01T08:00:00Z",
-                  "round_count": 3, "last_active_at": "2026-01-01T08:05:00Z", "path": "..."}]}
-   ```
-
-2. `GET /sess/:sid`：会话信息与历史。
-
-   ```json
-   {"status": "success", "session_id": "sid-xxx",
-    "session": {"session_id": "sid-xxx", "title": "会话标题", "created_at": "2026-01-01T08:00:00Z",
-                "round_count": 3, "path": "...", "last_active_at": "2026-01-01T08:05:00Z"},
-    "history": {"session_id": "sid-xxx", "created_at": "2026-01-01T08:00:00Z",
-                "messages": [{"round": 1, "chat_id": "chat-xxx", "timestamp": "2026-01-01T08:01:00Z",
-                              "instruction": "用户输入", "result": "助手回复", "status": "completed",
-                              "duration": 3, "duration_ms": 3000, "steps_count": 2,
-                              "agent_name": "my-agent", "parent_chat_id": "", "model": "model-name",
-                              "prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150,
-                              "error": null}]}}
-   ```
-
-   `messages` **仅包含已完成**的主 Agent 顶层轮次（`status=completed` 且 `parent_chat_id` 为空），
-   失败/取消的轮次不会出现在这里；要查失败/取消记录，用已知 `chat_id` 调 `GET /chat/:sid/:cid`。
-   `agent_name` 可缺省，`error` 为 `{"code","message"}` 或 `null`，`timestamp` 为 ISO 时间；字段
-   含义与 4.3 的 token 用量一致。
-
-3. `PATCH /sess/:sid`：重命名会话。请求体 `{"title": "新标题"}`；`title` 去首尾空白后长度 1..100
-   个字符，否则 400 `invalid_request`（`param: "title"`）。返回
-   `{"status": "success", "session_id": "sid-xxx", "title": "新标题"}`；只改标题，不影响列表排序。
-
-4. `DELETE /sess/:sid`：删除会话。若本机有活跃对话会先取消并等待退出（约 10 秒超时），超时返回
-   409 `chat_still_running`，可稍后重试；成功返回 `{"status": "success", "session_id": "sid-xxx"}`。
-
-5. `GET /sess/search?q=<关键词>&limit=20`：在历史对话轮次（主 Agent 已完成轮次）的 `instruction`/
-   `result` 中模糊搜索。`q` 为空直接返回 `{"status": "success", "results": []}`（不校验 `user` 与
-   归属）；`limit` 仅接受 1..50，超过 50 或非法回落默认 20（不封顶）。
-
-   ```json
-   {"status": "success",
-    "results": [{"session_id": "sid-xxx", "chat_id": "chat-xxx", "round": 1, "title": "会话标题",
-                 "snippet": "……关键词前后的摘要……", "matched_field": "instruction",
-                 "timestamp": 1767254460000}]}
-   ```
-
-   `matched_field` 为 `instruction` 或 `result`，`timestamp` 为该轮开始时间（毫秒）。
-
-**对话接口**
-
-6. `GET /chat/status/:sid`：查询会话是否有活跃对话。空闲时 HTTP 200：
-   `{"status": "idle", "session_id": "sid-xxx", "round_count": 3, "last_message": {"round": 3, "chat_id": "chat-xxx", "status": "completed", "duration": 3}, "chat": null}`；
-   会话不存在或非本人时同样返回 200 `idle`（`round_count: 0`、`last_message: null`），不返回 404。
-   有活跃对话时：`{"status": "success", "session_id": "sid-xxx", "chat": {"chat_id": "chat-xxx", "status": "...", "started_at": "2026-01-01T08:05:00Z", "elapsed_time": "12s", "round": 4, "progress": {...}}}`。
-
-7. `GET /chat/:sid`：最近一次**已完成**的顶层对话详情（与历史同样的过滤条件，失败/取消的轮次
-   不算）。`{"status": "success", "session_id": "sid-xxx", "chat": {...}|null}`，无记录时 `chat`
-   为 `null`。
-
-8. `GET /chat/:sid/:cid`：指定一次对话记录（`cid` 即 `/chat/completions` 响应对象或流式 chunk
-   的 `id`）。`{"status": "success", "session_id": "sid-xxx", "chat": {...}}`，`chat` 含
-   `chat_id`/`round`/`instruction`/`result`/`status`/`duration_ms`/`steps`/`agent_name`/`model`/
-   `prompt_tokens`/`completion_tokens`/`total_tokens`/`error` 等。记录不存在返回 404 `task_not_found`。
-
-9. `GET /chat/:sid/:cid/executions`：一次顶层请求的整棵委派树及 token 合计。`cid` 必须是顶层记录
-   的 `chat_id`，传子记录返回 404 `task_not_found`。返回
-   `{"status": "success", "session_id": "sid-xxx", "executions": [{...}, ...], "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150}}`；
-   无委派记录时 `executions` 只含自身一条。
-
-10. `POST /chat/:sid/:cid/stop`：中止正在生成的对话（请求头 `user` 必填，无请求体）。本地命中
-    200：`{"status": "success", "session_id": "sid-xxx", "chat_id": "chat-xxx", "message": "对话已请求中止"}`；
-    已广播到集群其他节点 202：`{"status": "accepted", "session_id": "sid-xxx", "chat_id": "chat-xxx", "message": "中止请求已广播到集群"}`；
-    该对话未在执行 409 `chat_still_running`（注意：stop 的 409 表示“未在执行”，收到后应视为本轮
-    已结束，不要重试 stop；与删除会话时“仍在执行”的 409 语义相反）。
+响应字段与校验细节见官方 `README.md` 与 `internal/api/handler/session.go`、`detail.go`、
+`status.go`、`stop.go`。
 
 ### 4.6 多模态接口与插件代理
 
-**`POST /audio/transcriptions`**（语音转文字）：`multipart/form-data`。字段 `file`（必需，音频
-文件；扩展名支持 `.webm`、`.mp3`、`.mp4`、`.mpeg`、`.mpga`、`.m4a`、`.wav`、`.ogg`、`.flac`），
-可选表单字段 `model`（不传用默认 ASR 模型）、`language`、`prompt`、`response_format`
-（`json`/`text`/`srt`/`verbose_json`/`vtt`，缺省 `json`）、`temperature`、
-`timestamp_granularities[]`。大小受 Groot 附件配置上限约束（超限 413 `file_too_large`）。成功时
-原样转发上游响应（`Content-Type` 随 `response_format` 变化，可能不是 JSON）；失败按错误信封
-返回或 502 `upstream_error`。
+- `POST /audio/transcriptions`：`multipart/form-data` 语音转文字，`file` 必填（音频格式扩展到
+  `.webm/.mp3/.mp4/.mpeg/.mpga/.m4a/.wav/.ogg/.flac`）；成功时原样转发上游响应，`Content-Type`
+  随 `response_format` 变化。
+- `POST /audio/speech`：JSON 文字转语音，`input`（≤4096 字符，去空白后非空）与 `voice`（必填）
+  为关键字段；成功返回音频二进制流（不是 JSON）。
+- `POST /image/understanding`：JSON 图片理解，`attachments` 必须恰好 1 张、`type` 为 `image`、
+  `content` 为纯 base64（不带 `data:` 前缀，支持 png/jpeg/webp/gif/bmp）；返回 `{"text", "model",
+  "usage"}`。
+- `/plugins/<插件名>`：Groot 托管插件的代理，任意方法，权限由 Groot 侧 `plugin.yaml` 控制；
+  插件路径不属于应用集成阶段的默认方案（需要时先走插件场景开发/发布）。
 
-**`POST /audio/speech`**（文字转语音）：JSON 请求体，字段 `input`（必需，去空白后非空、最多 4096
-字符）、`voice`（必需，对外接口不提供默认音色，≤64 字符）、`model`（可选，不传用默认 TTS 模型）、
-`language`（≤16 字符）、`instructions`（≤500 字符）、`response_format`（`mp3`/`opus`/`aac`/
-`flac`/`wav`/`pcm`）、`speed`。成功时返回**音频二进制流**（`Content-Type` 随格式），不是 JSON，
-应用按二进制响应处理。
-
-**`POST /image/understanding`**（图片理解）：JSON 请求体
-`{"instruction": "...", "model": "model-name", "attachments": [{"type": "image", "name": "a.png", "content": "<base64>"}]}`。
-`attachments` 必须恰好 1 张、`type` 为 `image`、`content` 为纯 base64（不带 `data:` 前缀；支持
-png/jpeg/webp/gif/bmp）；`instruction` 缺省用 Groot 默认描述指令；`model` 不传用默认视觉模型。
-返回 `{"text": "...", "model": "...", "usage": {"prompt_tokens": ..., "completion_tokens": ..., "total_tokens": ...}}`
-（`usage` 可能缺省）。
-
-**`/plugins/<插件名>`**：Groot 托管插件的代理，任意方法，权限由 Groot 侧 `plugin.yaml` 控制；
-插件路径不属于应用集成阶段的默认方案（需要时先走插件场景开发/发布，再由 Groot 配置权限）。
+以上接口不需要 `user`；字段与限制以官方 `README.md` 为准。
 
 ### 4.7 OpenAI SDK 兼容说明
 
@@ -387,8 +316,9 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 - **base URL 指向 `$GROOT_URL` 本身，不带 `/v1`**：把 SDK 的 `base_url`/`baseURL` 设为
   `GROOT_URL`（不要用默认的 `.../v1`），否则请求路径变成 `/v1/chat/completions` 返回 404。
 - `api_key` 设为 `GROOT_API_KEY`。
-- **扩展字段通过 SDK 的附加字段传入**：`user`、`session_id`、`agent_name`、`no_history` 不在
-  OpenAI 标准字段里，用 SDK 的 `extra_body`（Python）或等价机制传递；`user` 是必填项。
+- `session_id`、`agent_name`、`no_history` 是 Groot 扩展字段，用 SDK 的附加字段传入（Python
+  的 `extra_body` 或等价机制）；**`user` 是 OpenAI 标准字段**，SDK 通常可直接传 `user=...`，
+  Groot 要求 API Key 调用时必填。
 - 流式沿用 OpenAI `stream` 语义，`data: [DONE]` 结束；错误信封同为 OpenAI 格式。
 - 不要依赖 SDK 侧参数生效：`temperature`/`top_p`/`max_tokens`/`n`（只能 1）/`response_format`/
   `logprobs`/自定义 `tools` 在 Groot 侧被忽略或不生效，模型与采样由 Groot 配置决定；工具由 Agent
@@ -411,7 +341,7 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 |---|---|---|---|
 | `invalid_request` | 400 | 请求校验失败（含缺少/非法 `user`） | 修请求/配置，不重试 |
 | `unsupported_type` / `unsupported_file_type` | 400 | 不支持的片段/文件类型 | 校验附件类型与 MIME |
-| `model_not_found` | 400 | 模型名错误、未启用或无默认模型（仅 Web 管理面 `/web/models` 返回 404） | 修配置，查 `/models` |
+| `model_not_found` | 400 | 模型名错误、未启用或无默认模型（Web 管理面 `/web/models` 返回 404） | 修配置，查 `/models` |
 | `unknown_agent` | 400 | `agent_name` 不存在 | 修配置，确认已部署并重启 |
 | `invalid_api_key` | 401 | Key 无效/未带 | 修凭证 |
 | `insufficient_permissions` / `tenant_not_bound` | 403 | 权限不足 / API Key 未绑定租户 | 修 Key 配置 |
@@ -419,7 +349,6 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 | `chat_limit_exceeded` / `chat_still_running` | 409 | 同会话已有对话执行中 / 删除时会话仍在执行 | 按会话串行化、稍后重试 |
 | `file_too_large` | 413 | 请求体/附件超上限 | 拒绝并提示大小上限 |
 | `rate_limit_exceeded` | 429 | 触发限流（按 API Key 维度分桶，未认证按客户端 IP，另有全局限制） | 指数退避重试 |
-| `client_closed_request` | 499 | 调用方已断开 | 无需处理 |
 | `internal_error` / `upstream_error` | 500 / 502 | 服务内部错误 / 上游模型失败 | 可重试或降级提示 |
 | `plugin_unavailable` | 503 | 插件不可用 | 稍后重试/降级 |
 
@@ -492,11 +421,9 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 - **客户端取消**：前端断开/点“停止”时，后端应中止对 Groot 的请求并调用
   `POST /chat/:sid/:cid/stop`（`cid` 取自 SSE chunk 的 `id`，`sid` 取自 `session_id`，请求头
   `user`），停止后把已生成内容落库并标记为 cancelled。
-- **错误与半截流**：SSE 中的 `{"error":{...}}` 是终态错误事件（`type` 为 `api_error`，`code` 为
-  终止类错误码如 `execution_error`/`llm_unavailable`/`context_length_exceeded`/
-  `max_iterations_exceeded`/`agent_unavailable`），之后是 `[DONE]`；后端应保留已收到内容、把本
-  轮标记失败并向前端下发错误事件，不要伪装成正常完成。HTTP 4xx/5xx 阶段（尚未开始流式）按 JSON
-  错误信封处理。
+- **错误与半截流**：SSE 的 `{"error":{...}}` 是终态错误事件（`type` 为 `api_error`，`code` 为
+  终止类错误码，见 4.4）；之后是 `[DONE]`。后端应保留已收到内容、把本轮标记失败并向前端下发
+  错误事件，不要伪装成正常完成。HTTP 4xx/5xx 阶段（尚未开始流式）按 JSON 错误信封处理。
 - **超时**：流式场景设置空闲超时（长时间无 chunk）而不是总时长超时；超时后中止并调用 `stop`。
 - **usage**：`stream_options.include_usage=true` 可在最后一个 usage chunk 拿到 token 用量，用于
   应用侧计量/限流核算。
@@ -505,7 +432,7 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 ## 8. 安全、可观测性与运维
 
 - **凭证**：`GROOT_API_KEY` 仅服务端，按环境/应用分别创建；不写仓库、不写前端、不打日志；泄露
-  立即在 Groot Web 界面吊销重建。
+  立即在 Groot Web 界面删除并重建 Key。
 - **应用自己的鉴权**：Groot API Key 是服务级凭证，不是终端用户登录态；应用仍需自己的登录鉴权，
   由后端校验登录态后推导 `user` 再调 Groot。
 - **出站安全**：`GROOT_URL` 只来自服务端配置，不让前端/用户输入决定；跨主机走 HTTPS/内网。
@@ -567,11 +494,11 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 | 403 `tenant_not_bound` | API Key 未绑定租户 | 在 Groot Web 界面检查 API Key 绑定 |
 | 400 `model_not_found` | `model` 写错或模型未启用/无默认模型 | `GET /models` 核对启用模型，或省略 `model` 用默认 |
 | 400 `unknown_agent` | `agent_name` 不存在或未加载 | 确认 Agent 已通过 Groot 校验并重启加载 |
-| 403 `insufficient_permissions` | API Key 未勾选该接口所需权限点 | 按 3 节权限点表补权限并重启 Groot |
-| 400 `unsupported_file_type` / `unsupported_type` | 文件非文本 MIME / 片段类型不支持 | 按 4.2 约束调整；图片/文件用 base64 data URL |
-| 400 `invalid_request`（messages） | 末条不是 `user`、角色不支持、`content` 形状不对、`n≠1` | 按 4.2 校验请求体 |
+| 403 `insufficient_permissions` | API Key 未勾选该接口所需权限点 | 按第 3 节权限点表新建 Key 并切换（权限点不可修改） |
+| 400 `unsupported_file_type` / `unsupported_type` | 文件非文本 MIME / 片段类型不支持 | 调整附件 MIME；图片/文件用 base64 data URL |
+| 400 `invalid_request`（messages） | 末条不是 `user`、角色不支持、`content` 形状不对、`n≠1` | 按 4.2 校验请求体或查官方 `README.md` |
 | 409 `chat_limit_exceeded` | 同会话已有对话执行中 | 按会话串行化或提示稍后 |
-| 409 `chat_still_running` | 删除会话时已有对话在跑或停止广播未完成；stop 时表示该对话未在执行 | 删除：先 `stop` 或稍后重试；stop：视为已结束，不重试 |
+| 409 `chat_still_running` | 删除会话时已有对话在跑；stop 时表示该对话未在执行 | 删除：先 `stop` 或稍后重试；stop：视为已结束，不重试 |
 | 413 `file_too_large` | 请求体/附件超过上限（200 MiB 或附件配置） | 压缩/拆分附件 |
 | 429 `rate_limit_exceeded` | 触发限流 | 退避重试，检查 Key 维度与并发量 |
 | 502 `upstream_error` | 上游模型不可用/报错 | 稍后重试或降级，核对 Groot 模型配置 |
@@ -598,10 +525,11 @@ Groot 的 `/chat/completions`、`/models` 与 OpenAI 兼容，但使用 SDK 时�
 ## 11. 版本核对
 
 - 先确认 `$GROOT_URL/web/health` 可达，并从返回中记录 Groot `version`。
-- 接口细节有疑问时，读源码只读缓存（路径见 `config.md` 的 `GROOT_SOURCE_CACHE_DIR`）中的
-  `README.md`、`internal/api/router.go` 与 `internal/api/handler/`、`internal/agent/sse.go`、
-  `internal/api/errbody/`。
-- 本文件与源码缓存或实际服务版本冲突时，以源码缓存和当前 `groot --version` 的实际行为为准。
+- 字段级接口细节读源码只读缓存（路径见 `config.md` 的 `GROOT_SOURCE_CACHE_DIR`）中的
+  `README.md`（对外接口章节）、`internal/api/router.go`、`internal/api/handler/`、
+  `internal/api/middleware/auth.go`、`internal/agent/sse.go`；缓存不存在或过旧时在工作区根运行
+  `./gd plugin spull`。
+- 本文件与源码缓存或实际服务版本冲突时，以源码缓存和当前 Groot 版本的实际行为为准。
 
 ## 12. curl 示例
 
@@ -633,34 +561,11 @@ curl -s -X POST "$GROOT_URL/chat/completions" \
   -H "Content-Type: application/json" \
   -d '{"user":"app-user-123","session_id":"<session_id>","messages":[{"role":"user","content":"继续展开"}]}'
 
-# 指定 Agent 与模型（agent_name 须已部署，否则 400 unknown_agent）
-curl -s -X POST "$GROOT_URL/chat/completions" \
-  -H "Authorization: Bearer $GROOT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"user":"app-user-123","agent_name":"my-agent","model":"model-name","messages":[{"role":"user","content":"你好"}]}'
-
-# 会话接口：请求头 user（不是请求体 user）
+# 会话列表（请求头 user，不是请求体）
 curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
   "$GROOT_URL/sess/history?limit=20&offset=0"
-curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
-  "$GROOT_URL/sess/<session_id>"
-curl -s -X PATCH "$GROOT_URL/sess/<session_id>" \
-  -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
-  -H "Content-Type: application/json" -d '{"title":"新标题"}'
-curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
-  "$GROOT_URL/sess/search?q=<关键词>&limit=20"
-curl -s -X DELETE "$GROOT_URL/sess/<session_id>" \
-  -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123"
 
-# 对话接口：cid 即响应对象或 SSE chunk 里的 id；stop 需请求头 user
-curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
-  "$GROOT_URL/chat/status/<session_id>"
-curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
-  "$GROOT_URL/chat/<session_id>"
-curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
-  "$GROOT_URL/chat/<session_id>/<cid>"
-curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
-  "$GROOT_URL/chat/<session_id>/<cid>/executions"
+# 停止生成（cid 即响应对象或 SSE chunk 里的 id）
 curl -s -X POST "$GROOT_URL/chat/<session_id>/<cid>/stop" \
   -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123"
 
@@ -669,15 +574,6 @@ curl -s -X POST "$GROOT_URL/image/understanding" \
   -H "Authorization: Bearer $GROOT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"instruction":"描述图片","attachments":[{"type":"image","name":"a.png","content":"<base64>"}]}'
-
-# 语音合成（返回音频二进制，用 -o 保存；voice 必填）
-curl -s -X POST "$GROOT_URL/audio/speech" \
-  -H "Authorization: Bearer $GROOT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"input":"你好","voice":"<voice>","response_format":"mp3"}' -o out.mp3
-
-# 语音转文字（multipart 表单）
-curl -s -X POST "$GROOT_URL/audio/transcriptions" \
-  -H "Authorization: Bearer $GROOT_API_KEY" \
-  -F "file=@audio.wav" -F "response_format=json"
 ```
+
+各接口更完整的字段说明、示例与约束见源码缓存中的 Groot 官方 `README.md`。
