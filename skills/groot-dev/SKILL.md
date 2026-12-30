@@ -107,13 +107,15 @@ Agent 场景（两者的流程不受应用集成影响）。
 
 1. 先读 `references/app-integration.md`，再用 `brainstorming` 把 Groot 作为应用的 AI 端纳入
    设计与架构：明确应用后端直接通过 HTTP API 调用 Groot（`GROOT_URL` / `GROOT_API_KEY` 取自
-   工作区 `.groot-dev.yaml`，前端不持有 API Key），并在设计文档里写清接口选择、流式、会话 ID
-   持久化、错误映射与降级、健康检查、是否指定 `agent_name` 等（按文档的架构设计检查清单逐条
-   确认）。
-2. 本阶段**不创建 Agent 或插件**；应用架构确定后，如果应用需要专属 Groot Agent 或插件，再按
+   工作区 `.groot-dev.yaml`，前端不持有 API Key），按文档的能力选型决策表选接口/Agent/插件，
+   并在设计文档里写一节「Groot 集成设计」：按文档第 2.3 节架构设计检查清单逐条确认接口选择、
+   配置项、流式、会话与并发、错误映射与降级、健康检查、是否指定 `agent_name` 等。
+2. 实现阶段按 `references/app-integration.md` 的接口参考、配置项、会话/流式/安全设计落地；
+   实现完成后按第 9.2 节验收清单逐项核对，并按第 9.3 节排错速查排查问题。
+3. 本阶段**不创建 Agent 或插件**；应用架构确定后，如果应用需要专属 Groot Agent 或插件，再按
    下面的 Agent / 插件场景开发，并把 Agent 名、插件路径与权限写进应用配置。
-3. 接口细节有疑问时以源码只读缓存与当前 Groot 版本为准（见 `references/app-integration.md`
-   第 8 节）。
+4. 接口细节有疑问时以源码只读缓存与当前 Groot 版本为准（见 `references/app-integration.md`
+   第 11 节）。
 
 ### 插件
 

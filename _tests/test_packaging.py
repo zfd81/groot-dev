@@ -166,7 +166,16 @@ EXPECTED_KEYWORDS = {
         "/chat/:sid/:cid/executions",
         "matched_field",
         "curl -sN",
-        "### 3.5 curl 示例",
+        "职责边界",
+        "能力选型",
+        "Groot 集成设计",
+        "配置项",
+        "会话、状态与并发",
+        "流式端到端",
+        "验收清单",
+        "排错速查",
+        "OpenAI SDK",
+        "curl 示例",
     ],
 }
 
@@ -269,6 +278,8 @@ SKILL_MD_ROUTING_KEYWORDS = [
     "sync-venv",
     "应用集成",
     "app-integration.md",
+    "Groot 集成设计",
+    "验收清单",
 ]
 
 SKILL_MD_DESCRIPTION_KEYWORDS = [
@@ -349,6 +360,7 @@ def test_readme_install_and_layout():
         "应用集成",
         "我要使用 Groot",
         "## 应用集成（用 Groot 开发 AI 应用）概览",
+        "Groot 集成设计",
     ]
     missing = [keyword for keyword in required if keyword not in text]
     assert missing == [], f"README.md 缺少: {missing}"

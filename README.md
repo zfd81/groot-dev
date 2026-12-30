@@ -369,13 +369,15 @@ Agent/插件，再走下面的插件/Agent 流程。
 **技能会做什么**：
 
 1. 定位或初始化工作区，读取 `.groot-dev.yaml` 的 `GROOT_URL`、`GROOT_API_KEY`；
-2. 读 `references/app-integration.md`（Groot 对外接口、认证、请求/响应、SSE 流式、错误信封、
-   注意事项、架构检查清单）；
-3. 用 `brainstorming` 完成应用设计与架构：按检查清单确认 Groot 承担哪些 AI 能力、调用层与
-   Key 保管、流式透传与取消、会话 ID 持久化与用户隔离、默认 Agent 还是指定 `agent_name`、
-   错误映射与降级、健康检查等，写入设计文档；
-4. 应用开发时由应用后端按文档对接 Groot；架构定了之后若需要专属 Agent/插件，再按对应流程
-   开发，并把 Agent 名、插件路径与权限写进应用配置。
+2. 读 `references/app-integration.md`（职责边界、能力选型、配置项、接口参考、错误映射、会话/
+   并发/流式设计、安全与运维、测试验收与排错、Agent/插件衔接、curl 示例）；
+3. 用 `brainstorming` 完成应用设计与架构：按能力选型决策表选接口/Agent/插件，并在设计文档里写
+   一节「Groot 集成设计」，按架构设计检查清单逐条确认 Groot 承担哪些 AI 能力、调用层与 Key
+   保管、配置项、流式透传与取消、会话 ID 持久化与并发、默认 Agent 还是指定 `agent_name`、错误
+   映射与降级、健康检查等；
+4. 应用实现时由应用后端按文档对接 Groot，实现完成后按文档的验收清单逐项核对、按排错速查排查；
+   架构定了之后若需要专属 Agent/插件，再按对应流程开发，并把 Agent 名、插件路径与权限写进
+   应用配置。
 
 **推荐接入方式**：
 
@@ -384,12 +386,14 @@ Agent/插件，再走下面的插件/Agent 流程。
 ```
 
 - 应用后端直接使用 Groot 作为 AI 端（`/chat/completions`、`/models`、`/sess/*`、`/chat/*`、
-  `/audio/*`、`/image/understanding` 等），不自行直连模型；前端不持有 API Key。
+  `/audio/*`、`/image/understanding` 等），不自行直连模型；前端不持有 API Key；应用后端封装一层
+  Groot 客户端统一处理鉴权、`user`、超时重试、SSE 解析与错误映射。
 - 路径不带 `/v1`；API Key 调用必须带 `user`（`/chat/completions` 用请求体，会话/对话类接口用
   请求头）；流式 SSE 以 `data: [DONE]` 结束；错误统一为 OpenAI 错误信封
-  `{"error":{message,type,param,code}}`。
-- 接口细节、字段表、错误码与约束以 `references/app-integration.md` 为准；有疑问时以 Groot
-  源码只读缓存与当前服务版本为准。
+  `{"error":{message,type,param,code}}`；用 OpenAI SDK 时 `base_url` 设为 `GROOT_URL`（不带
+  `/v1`），扩展字段（`user`/`session_id`/`agent_name`）通过附加字段传。
+- 接口细节、字段表、错误码、会话/并发/流式设计、配置项清单、测试与验收清单、排错速查以
+  `references/app-integration.md` 为准；有疑问时以 Groot 源码只读缓存与当前服务版本为准。
 
 **工作区会增加什么**：缺 `.groot-dev.yaml` 时先运行 `init.sh`，生成 `.groot-dev.yaml`、
 `./gd`、`AGENTS.md`/`CLAUDE.md` 规则片段与 `.gitignore` 条目；不创建 `plugins/`、`agents/`、
