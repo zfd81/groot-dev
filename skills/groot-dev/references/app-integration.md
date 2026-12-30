@@ -135,15 +135,86 @@ data: [DONE]
 
 ### 3.3 会话与对话
 
-本节接口（API Key 调用）都必须带请求头 `user`（缺失返回 400 `invalid_request`），会话归属校验
-还要求 API Key 已绑定租户（`tenant_not_bound`）；他租户/他用户的会话与不存在的会话统一返回
-404 `session_not_found`。
+**共同前置**：本节接口（API Key 调用）都必须带 `Authorization: Bearer <GROOT_API_KEY>` 与请求头
+`user`（不是请求体，`[A-Za-z0-9_-]`，长度 1..64）；`user` 缺失或非法返回 400 `invalid_request`
+（`param: "user"`）；API Key 未绑定租户返回 403 `tenant_not_bound`。归属按“API Key 租户 + `user`”
+判定，同一用户的所有请求用同一个 `user`。除 `/chat/status/:sid` 外，他租户/他用户的会话与不存在
+的会话统一返回 404 `session_not_found`，不区分两者。
 
-- 会话：`GET /sess/:sid`（会话信息与历史）、`DELETE /sess/:sid`、`PATCH /sess/:sid`（重命名）、
-  `GET /sess/history`、`GET /sess/search`。
-- 对话：`GET /chat/status/:sid`、`GET /chat/:sid`（最近一次对话详情）、`GET /chat/:sid/:cid`、
-  `GET /chat/:sid/:cid/executions`（委派执行树）、`POST /chat/:sid/:cid/stop`（中止正在生成的
-  对话，同样需请求头 `user`；本地命中 200，已广播集群 202，未在执行 409）。
+**会话接口**
+
+1. `GET /sess/history?limit=20&offset=0`：会话列表，按最后活跃倒序。`limit` 默认 20（有效范围
+   1..100，越界或非法回落 20）；`offset` 默认 0（负数或非法回落 0）。
+
+   ```json
+   {"status": "success", "total": 42, "limit": 20, "offset": 0,
+    "sessions": [{"session_id": "sid-xxx", "title": "会话标题", "created_at": "2026-01-01T08:00:00Z",
+                  "round_count": 3, "last_active_at": "2026-01-01T08:05:00Z", "path": "..."}]}
+   ```
+
+2. `GET /sess/:sid`：会话信息与历史。
+
+   ```json
+   {"status": "success", "session_id": "sid-xxx",
+    "session": {"session_id": "sid-xxx", "title": "会话标题", "created_at": "2026-01-01T08:00:00Z",
+                "round_count": 3, "path": "...", "last_active_at": "2026-01-01T08:05:00Z"},
+    "history": {"session_id": "sid-xxx", "created_at": "2026-01-01T08:00:00Z",
+                "messages": [{"round": 1, "chat_id": "chat-xxx", "timestamp": "2026-01-01T08:01:00Z",
+                              "instruction": "用户输入", "result": "助手回复", "status": "completed",
+                              "duration": 3, "duration_ms": 3000, "steps_count": 2,
+                              "agent_name": "my-agent", "parent_chat_id": "", "model": "model-name",
+                              "prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150,
+                              "error": null}]}}
+   ```
+
+   `messages` 每项是一轮对话：`status` 取 `completed`/`failed`/`cancelled`，`agent_name` 可缺省，
+   `error` 为 `{"code","message"}` 或 `null`，`timestamp` 为 ISO 时间；字段含义与 §3.2 的 token
+   用量一致。
+
+3. `PATCH /sess/:sid`：重命名会话。请求体 `{"title": "新标题"}`；`title` 去首尾空白后长度 1..100
+   个字符，否则 400 `invalid_request`（`param: "title"`）。返回
+   `{"status": "success", "session_id": "sid-xxx", "title": "新标题"}`；只改标题，不影响列表排序。
+
+4. `DELETE /sess/:sid`：删除会话。若本机有活跃对话会先取消并等待退出（约 10 秒超时），超时返回
+   409 `chat_still_running`，可稍后重试；成功返回 `{"status": "success", "session_id": "sid-xxx"}`。
+
+5. `GET /sess/search?q=<关键词>&limit=20`：在历史对话轮次（主 Agent 已完成轮次）的 `instruction`/
+   `result` 中模糊搜索。`q` 为空返回 `{"status": "success", "results": []}`；`limit` 默认 20、上限
+   50（越界回落/封顶）。
+
+   ```json
+   {"status": "success",
+    "results": [{"session_id": "sid-xxx", "chat_id": "chat-xxx", "round": 1, "title": "会话标题",
+                 "snippet": "……关键词前后的摘要……", "matched_field": "instruction",
+                 "timestamp": 1767254460000}]}
+   ```
+
+   `matched_field` 为 `instruction` 或 `result`，`timestamp` 为该轮开始时间（毫秒）。
+
+**对话接口**
+
+6. `GET /chat/status/:sid`：查询会话是否有活跃对话。空闲时 HTTP 200：
+   `{"status": "idle", "session_id": "sid-xxx", "round_count": 3, "last_message": {"round": 3, "chat_id": "chat-xxx", "status": "completed", "duration": 3}, "chat": null}`；
+   会话不存在或非本人时同样返回 200 `idle`（`round_count: 0`、`last_message: null`），不返回 404。
+   有活跃对话时：`{"status": "success", "session_id": "sid-xxx", "chat": {"chat_id": "chat-xxx", "status": "...", "started_at": "2026-01-01T08:05:00Z", "elapsed_time": "12s", "round": 4, "progress": {...}}}`。
+
+7. `GET /chat/:sid`：最近一次对话详情。`{"status": "success", "session_id": "sid-xxx", "chat": {...}|null}`，
+   无记录时 `chat` 为 `null`。
+
+8. `GET /chat/:sid/:cid`：指定一次对话记录（`cid` 即 `/chat/completions` 响应对象或流式 chunk
+   的 `id`）。`{"status": "success", "session_id": "sid-xxx", "chat": {...}}`，`chat` 含
+   `chat_id`/`round`/`instruction`/`result`/`status`/`duration_ms`/`steps`/`agent_name`/`model`/
+   `prompt_tokens`/`completion_tokens`/`total_tokens`/`error` 等。记录不存在返回 404 `task_not_found`。
+
+9. `GET /chat/:sid/:cid/executions`：一次顶层请求的整棵委派树及 token 合计。`cid` 必须是顶层记录
+   的 `chat_id`，传子记录返回 404 `task_not_found`。返回
+   `{"status": "success", "session_id": "sid-xxx", "executions": [{...}, ...], "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150}}`；
+   无委派记录时 `executions` 只含自身一条。
+
+10. `POST /chat/:sid/:cid/stop`：中止正在生成的对话（请求头 `user` 必填，无请求体）。本地命中
+    200：`{"status": "success", "session_id": "sid-xxx", "chat_id": "chat-xxx", "message": "对话已请求中止"}`；
+    已广播到集群其他节点 202：`{"status": "accepted", "session_id": "sid-xxx", "chat_id": "chat-xxx", "message": "中止请求已广播到集群"}`；
+    该对话未在执行 409 `chat_still_running`。
 
 ### 3.4 多模态与插件
 
@@ -151,6 +222,68 @@ data: [DONE]
   `POST /image/understanding`（图片理解）。
 - `/plugins/<插件名>`：Groot 托管插件的代理，任意方法，权限由 Groot 侧 `plugin.yaml` 控制；
   插件路径不属于应用集成阶段的默认方案。
+
+### 3.5 curl 示例
+
+以下命令在工作区根执行（`eval "$(./gd env)"` 后 `GROOT_URL`、`GROOT_API_KEY` 只在 shell 里可用；
+应用代码读取自己的配置/环境变量）。`user` 是请求体字段或请求头，两处不要混用：
+
+```bash
+eval "$(./gd env)"
+
+# 健康检查（免认证）与模型列表
+curl -s "$GROOT_URL/web/health"
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" "$GROOT_URL/models"
+
+# 非流式对话（路径不带 /v1；API Key 调用 user 必填）
+curl -s -X POST "$GROOT_URL/chat/completions" \
+  -H "Authorization: Bearer $GROOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"user":"app-user-123","messages":[{"role":"user","content":"用一句话介绍 Groot"}]}'
+
+# 流式对话（SSE；-N 关闭输出缓冲，stream_options 要 usage chunk）
+curl -sN -X POST "$GROOT_URL/chat/completions" \
+  -H "Authorization: Bearer $GROOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"user":"app-user-123","stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"用一句话介绍 Groot"}]}'
+
+# 续聊：把上一步响应对象或 SSE chunk 里的 session_id 回传
+curl -s -X POST "$GROOT_URL/chat/completions" \
+  -H "Authorization: Bearer $GROOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"user":"app-user-123","session_id":"<session_id>","messages":[{"role":"user","content":"继续展开"}]}'
+
+# 指定 Agent 与模型（agent_name 须已部署，否则 400 unknown_agent）
+curl -s -X POST "$GROOT_URL/chat/completions" \
+  -H "Authorization: Bearer $GROOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"user":"app-user-123","agent_name":"my-agent","model":"model-name","messages":[{"role":"user","content":"你好"}]}'
+
+# 会话接口：请求头 user（不是请求体 user）
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
+  "$GROOT_URL/sess/history?limit=20&offset=0"
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
+  "$GROOT_URL/sess/<session_id>"
+curl -s -X PATCH "$GROOT_URL/sess/<session_id>" \
+  -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
+  -H "Content-Type: application/json" -d '{"title":"新标题"}'
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
+  "$GROOT_URL/sess/search?q=<关键词>&limit=20"
+curl -s -X DELETE "$GROOT_URL/sess/<session_id>" \
+  -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123"
+
+# 对话接口：cid 即响应对象或 SSE chunk 里的 id；stop 需请求头 user
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
+  "$GROOT_URL/chat/status/<session_id>"
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
+  "$GROOT_URL/chat/<session_id>"
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
+  "$GROOT_URL/chat/<session_id>/<cid>"
+curl -s -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123" \
+  "$GROOT_URL/chat/<session_id>/<cid>/executions"
+curl -s -X POST "$GROOT_URL/chat/<session_id>/<cid>/stop" \
+  -H "Authorization: Bearer $GROOT_API_KEY" -H "user: app-user-123"
+```
 
 ## 4. 错误格式
 

@@ -160,6 +160,13 @@ EXPECTED_KEYWORDS = {
         "请求头 `user`",
         "data: [DONE]",
         "data:<mime>;base64,<payload>",
+        "GET /sess/history?limit=20&offset=0",
+        "PATCH /sess/:sid",
+        "GET /sess/search",
+        "/chat/:sid/:cid/executions",
+        "matched_field",
+        "curl -sN",
+        "### 3.5 curl 示例",
     ],
 }
 
